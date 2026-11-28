@@ -38,7 +38,9 @@
     {% endif %}
     <div class="notebook-chart-links">
       <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}{{ notebook_path([page.series.id]) }}">{{ notebook_copy.series_action }}</a>
-      <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}/series/{{ page.series.id }}.csv">Descarregar CSV</a>
+      <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}/series/{{ page.series.id }}.csv?formato=tabela">CSV para análise</a>
+      <a class="btn btn-outline-secondary" href="{{ base }}/series/{{ page.series.id }}.csv?formato=pt">CSV com vírgula decimal</a>
+      <a class="btn btn-link" href="{{ base }}/series/{{ page.series.id }}.csv?formato=metadados">Metadados e formatos</a>
     </div>
   {% if page.is_15m %}
   <form class="chart-day-form" action="{{ base }}/series/{{ page.series.id }}" method="get">

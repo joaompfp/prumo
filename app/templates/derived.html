@@ -21,7 +21,9 @@
     <h2 id="grafico">Série calculada</h2>
     <div class="notebook-chart-links">
       <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}/series/{{ page.base_id }}">Ver série de origem</a>
-      <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}/calculadas/{{ page.key }}.csv">Descarregar CSV</a>
+      <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}/calculadas/{{ page.key }}.csv?formato=tabela">CSV para análise</a>
+      <a class="btn btn-outline-secondary" href="{{ base }}/calculadas/{{ page.key }}.csv?formato=pt">CSV com vírgula decimal</a>
+      <a class="btn btn-link" href="{{ base }}/calculadas/{{ page.key }}.csv?formato=metadados">Metadados e formatos</a>
     </div>
   </div>
   <figure class="chart-figure chart-figure-interactive">

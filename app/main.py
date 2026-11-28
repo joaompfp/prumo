@@ -4,8 +4,6 @@ Every page reads through `ingest.db.read_db_readonly`, which opens the database 
 read-only and refuses a schema that does not match this code (HTTP 503, like `ingest status`).
 Only GET and HEAD are routed. Assets are local; the CSP forbids everything else.
 """
-import csv
-import io
 import logging
 import os
 import sqlite3
@@ -23,6 +21,7 @@ from app import (
     cms_reads,
     cms_routes,
     discovery_selection,
+    exports,
     interactive,
     navigation,
     notebook,
@@ -113,18 +112,8 @@ def _read(request: Request, work):
     return read_db_readonly(request.app.state.db_path, work)
 
 
-def _csv_response(export: reads.CsvExport) -> Response:
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
-    writer.writerow(export.header)
-    for row in export.rows:
-        writer.writerow(row)
-    writer.writerow([])
-    for line in export.footer:
-        writer.writerow([line])
-    return Response(content="\ufeff" + buffer.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="{export.filename}"',
-                             "X-Robots-Tag": "noindex, follow"})
+def _csv_response(export: reads.CsvExport, format_code: str = "legacy", path: str = "") -> Response:
+    return exports.response(export, format_code=format_code, path=path)
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
@@ -187,7 +176,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     # CSV routes first: `/series/{id}` would otherwise swallow the `.csv` suffix.
     @app.api_route("/series/{series_id}.csv", methods=PAGE_METHODS)
-    def series_csv(request: Request, series_id: str):
+    def series_csv(request: Request, series_id: str, formato: str = "legacy"):
+        if formato not in exports.FORMATS:
+            return PlainTextResponse("Formato inválido.", status_code=400)
         try:
             export = _read(request, lambda db: reads.series_csv(db, series_id))
         except ReadOnlyOpenError as exc:
@@ -197,10 +188,13 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if export is None:
             return PlainTextResponse("Série não publicada.", status_code=404,
                                      headers={"X-Robots-Tag": "noindex, follow"})
-        return _csv_response(export)
+        return _csv_response(export, formato, (_base(request) or
+                             navigation.root_path_base(request)) + navigation.request_path(request))
 
     @app.api_route("/calculadas/{key:path}.csv", methods=PAGE_METHODS)
-    def derived_csv(request: Request, key: str):
+    def derived_csv(request: Request, key: str, formato: str = "legacy"):
+        if formato not in exports.FORMATS:
+            return PlainTextResponse("Formato inválido.", status_code=400)
         try:
             export = _read(request, lambda db: reads.derived_csv(db, key))
         except ReadOnlyOpenError as exc:
@@ -210,7 +204,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if export is None:
             return PlainTextResponse("Série não publicada.", status_code=404,
                                      headers={"X-Robots-Tag": "noindex, follow"})
-        return _csv_response(export)
+        return _csv_response(export, formato, (_base(request) or
+                             navigation.root_path_base(request)) + navigation.request_path(request))
 
     @app.api_route("/", methods=PAGE_METHODS, response_class=HTMLResponse)
     def home(request: Request):
