@@ -171,6 +171,13 @@ def _parse(iso: str) -> datetime | None:
         timezone.utc)
 
 
+def is_later(iso: str | None, original: str | None) -> bool:
+    """Compare actual instants, never rounded reader date strings."""
+    newer = _parse(iso) if iso else None
+    older = _parse(original) if original else None
+    return newer is not None and older is not None and newer > older
+
+
 def format_datetime(iso: str | None) -> str:
     parsed = _parse(iso) if iso else None
     return f"{parsed:%d/%m/%Y, %H:%M} UTC" if parsed else (iso or "")

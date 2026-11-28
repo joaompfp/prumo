@@ -5,7 +5,6 @@ asset only while that address still identifies those exact bytes. Templates and 
 use `asset_url`; the mounted static server uses `VersionedStaticFiles` with the same
 helper, so a stale or missing version is served revalidating, never immutable.
 """
-from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from urllib.parse import parse_qs, quote
@@ -41,7 +40,6 @@ def _file(path: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-@lru_cache(maxsize=512)
 def content_sha256(path: str) -> str | None:
     """The full SHA-256 of one static file, or None when it does not exist."""
     file = _file(path)

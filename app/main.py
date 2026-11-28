@@ -178,7 +178,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
     @app.api_route("/series/{series_id}.csv", methods=PAGE_METHODS)
     def series_csv(request: Request, series_id: str, formato: str = "legacy"):
         if formato not in exports.FORMATS:
-            return PlainTextResponse("Formato inválido.", status_code=400)
+            return PlainTextResponse("Formato inválido.", status_code=400,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
         try:
             export = _read(request, lambda db: reads.series_csv(db, series_id))
         except ReadOnlyOpenError as exc:
@@ -194,7 +195,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
     @app.api_route("/calculadas/{key:path}.csv", methods=PAGE_METHODS)
     def derived_csv(request: Request, key: str, formato: str = "legacy"):
         if formato not in exports.FORMATS:
-            return PlainTextResponse("Formato inválido.", status_code=400)
+            return PlainTextResponse("Formato inválido.", status_code=400,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
         try:
             export = _read(request, lambda db: reads.derived_csv(db, key))
         except ReadOnlyOpenError as exc:

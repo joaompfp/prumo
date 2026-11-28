@@ -665,6 +665,7 @@ _FIELD_TEXT = {
     "frequency": "frequência", "transform": "transformação", "base": "ano base",
     "comparison_group": "categoria de comparação", "day": "dia UTC",
     "note": "nota", "text": "texto", "label": "etiqueta", "href": "endereço",
+    "coverage": "cobertura temporal",
     "themes": "temas", "steps": "passos", "actions": "ligações", "search": "pesquisa de séries",
 }
 
@@ -713,7 +714,7 @@ def _loc_field(kind: str, loc) -> str | None:
     if head == "steps" and len(rest) >= 3:
         return f"block_step_{rest[2]}_{index}_{rest[1]}"
     if head == "themes":
-        position = rest[1] if len(rest) >= 3 and isinstance(rest[1], int) else 0
+        position = rest[1] if len(rest) >= 2 and isinstance(rest[1], int) else 0
         return f"block_theme_{index}_{position}"
     return str(loc[0])
 

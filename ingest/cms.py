@@ -14,7 +14,7 @@ import re
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Kind = Literal["page", "chart"]
 Section = Literal["economy", "demography", "energy", "general"]
@@ -256,7 +256,9 @@ class ThemesBlock(_CmsModel):
     type: Literal["themes"]
     title: str = Field(min_length=1, max_length=MAX_TITLE)
     note: str = Field(default="", max_length=MAX_TEXT)
-    themes: list[str] = Field(min_length=1, max_length=MAX_THEME_REFS)
+    themes: list[Annotated[str, AfterValidator(
+        lambda code: _validate_reference(code, "theme"))]] = Field(
+            min_length=1, max_length=MAX_THEME_REFS)
 
     @field_validator("title")
     @classmethod
@@ -271,10 +273,9 @@ class ThemesBlock(_CmsModel):
     @field_validator("themes")
     @classmethod
     def _themes(cls, value: list[str]) -> list[str]:
-        codes = [_validate_reference(code, "theme") for code in value]
-        if len(set(codes)) != len(codes):
+        if len(set(value)) != len(value):
             raise ValueError("themes must not repeat a theme code")
-        return codes
+        return value
 
 
 class VerificationBlock(_CmsModel):
@@ -360,12 +361,14 @@ class ChartDocument(_CmsModel):
     coverage: Literal["common", "all"] = "common"
     notebook_example: bool = False
 
-    @model_validator(mode="after")
-    def _coverage_contract(self):
-        if self.coverage == "all" and (self.derived_key is not None or
-                self.frequency != "original" or self.transform != "original"):
+    @field_validator("coverage")
+    @classmethod
+    def _coverage_contract(cls, value, info):
+        if value == "all" and (info.data.get("derived_key") is not None or
+                info.data.get("frequency", "original") != "original" or
+                info.data.get("transform", "original") != "original"):
             raise ValueError("todos os períodos requer valores e frequência originais")
-        return self
+        return value
 
     @property
     def series_ids(self) -> tuple[str, ...]:

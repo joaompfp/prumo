@@ -20,6 +20,7 @@ from app.formatting import (
     format_datetime,
     format_period,
     format_value,
+    is_later,
     prepare_value,
     scaled_card_value,
 )
@@ -330,7 +331,7 @@ def provenance_view(p: dict, frequency: str, lang: str, *,
         fetched_text=fetched_text,
         confirmed_text=confirmed_text,
         confirmed_iso=confirmed_at or "",
-        confirmation_later=bool(confirmed_at and confirmed_text != fetched_text),
+        confirmation_later=is_later(confirmed_at, p["fetched_at"]),
         confirmation_known=bool(confirmed_at),
         confirmation_shortcut=confirmed_shortcut,
         run_id=p["run_id"], run_state=p["run_state"], http_status=p["http_status"],
@@ -905,6 +906,7 @@ class Row:
     status_text: str
     fetched_text: str
     coverage_text: str = ""
+    definition_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -997,8 +999,19 @@ class SearchPage:
     geography_options: tuple[tuple[str, str], ...] = ()
 
 
+def _dimensions(row: dict, lang: str) -> str:
+    parts = []
+    if row.get("seasonal_adjustment"):
+        parts.append(seasonal_text(lang, row["seasonal_adjustment"]))
+    if row.get("base_year"):
+        parts.append("base " + str(row["base_year"]))
+    if row.get("multiplier") is not None:
+        parts.append("multiplicador " + str(row["multiplier"]))
+    return " · ".join(parts)
+
+
 def _row(row: dict, value: dict, lang: str) -> Row:
-    return Row(id=row["id"], href=f"/series/{row['id']}", title=_title(row, lang),
+    return Row(definition_text=_dimensions(row, lang), id=row["id"], href=f"/series/{row['id']}", title=_title(row, lang),
                family_title=family_title(lang, row["family"]),
                geography_text=geography_name(lang, row["geography"]),
                frequency_text=frequency_text(lang, row["frequency"]),
@@ -1264,17 +1277,18 @@ def search_page(db: Db, query: str = "", *, theme: str = "", group: str = "",
         families[key] = (example, count + 1)
     family_options = tuple((key, f"{family_title(lang, row['family'])} · "
         f"{source_title(lang, row['source'])} · {frequency_text(lang, row['frequency'])} · "
-        f"{base_unit_text(lang, row['unit'])} ({count} {'série' if count == 1 else 'séries'})")
+        f"{base_unit_text(lang, row['unit'])}"
+        f"{' · ' + _dimensions(row, lang) if _dimensions(row, lang) else ''}"
+        f" ({count} {'série' if count == 1 else 'séries'})")
         for key, (row, count) in sorted(families.items(), key=lambda item:
             (discovery.sort_key(family_title(lang, item[1][0]["family"])), item[0])))
     geography_options = tuple((code, geography_name(lang, code)) for code in sorted(
         countries, key=lambda code: discovery.sort_key(geography_name(lang, code))))
     chunk, page, pages = _page_slice(ordered, page, SEARCH_PAGE_SIZE)
     prepared = _served_rows(db, chunk, lang)
-    if family:
-        prepared = tuple(replace(row, coverage_text=" a ".join(
-            format_period(period, next(r["frequency"] for r in chunk if r["id"] == row.id))
-            for period in db.public_served_bounds(row.id) if period)) for row in prepared)
+    prepared = tuple(replace(row, coverage_text=" a ".join(
+        format_period(period, next(r["frequency"] for r in chunk if r["id"] == row.id))
+        for period in db.public_served_bounds(row.id) if period)) for row in prepared)
     refs = tuple(selection)
     selected = _selected_references(rows, refs, lang)
     visible_ids = {row.id for row in prepared}

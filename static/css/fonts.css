@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "Lato";
-  src: url("../fonts/prumo/lato-regular.woff2") format("woff2");
+  src: url("../fonts/prumo/lato-regular.woff2?v=a427dcf9e48c") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -12,7 +12,7 @@
 
 @font-face {
   font-family: "Lato";
-  src: url("../fonts/prumo/lato-semibold.woff2") format("woff2");
+  src: url("../fonts/prumo/lato-semibold.woff2?v=8070d2274064") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: "Lato";
-  src: url("../fonts/prumo/lato-bold.woff2") format("woff2");
+  src: url("../fonts/prumo/lato-bold.woff2?v=dd645ba320eb") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -28,7 +28,7 @@
 
 @font-face {
   font-family: "TeX Gyre Schola";
-  src: url("../fonts/prumo/schola-regular.woff2") format("woff2");
+  src: url("../fonts/prumo/schola-regular.woff2?v=c8b4ab7b6bcf") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -36,7 +36,7 @@
 
 @font-face {
   font-family: "TeX Gyre Schola";
-  src: url("../fonts/prumo/schola-bold.woff2") format("woff2");
+  src: url("../fonts/prumo/schola-bold.woff2?v=3bac7b8e9fef") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;

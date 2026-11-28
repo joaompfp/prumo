@@ -38,6 +38,9 @@ class _FakeDb:
     def __init__(self):
         self.requested = []
 
+    def public_served_bounds(self, series_id):
+        return "2020-01", "2026-10"
+
     def public_latest_values(self, series_ids):
         self.requested.append(tuple(series_ids))
         return {sid: {"period": "2026-10", "value_text": "1.0", "status_flag": None,
