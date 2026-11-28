@@ -420,6 +420,8 @@ class SideEvidence:
     base: EvidenceOutput | None
     outputs: tuple[EvidenceOutput, ...]
     note: str
+    licence: str = ""
+    licence_url: str = ""
 
 
 @dataclass(frozen=True)

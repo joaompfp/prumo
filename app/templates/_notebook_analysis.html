@@ -1,15 +1,15 @@
 {% from "_original_value.html" import original_value %}
-{% macro evidence_output(output, page) %}
+{% macro evidence_output(output, copy) %}
     <table class="data-table analysis-inputs">
       <thead>
         <tr>
-          <th scope="col">{% if output.calculated %}{{ page.copy.chart_evidence_output }}{% else %}{{ page.copy.chart_evidence_output_original }}{% endif %}</th>
-          <th scope="col">{{ page.copy.chart_cell_period }}</th>
-          <th scope="col">{{ page.copy.chart_meta_value }}</th>
-          <th scope="col">{{ page.copy.chart_meta_status }}</th>
-          <th scope="col">{{ page.copy.chart_meta_fetched }}</th>
-          <th scope="col">{{ page.copy.chart_meta_run }}</th>
-          <th scope="col">{{ page.copy.chart_meta_sha }}</th>
+          <th scope="col">{% if output.calculated %}{{ copy.chart_evidence_output }}{% else %}{{ copy.chart_evidence_output_original }}{% endif %}</th>
+          <th scope="col">{{ copy.chart_cell_period }}</th>
+          <th scope="col">{{ copy.chart_meta_value }}</th>
+          <th scope="col">{{ copy.chart_meta_status }}</th>
+          <th scope="col">{{ copy.chart_meta_fetched }}</th>
+          <th scope="col">{{ copy.chart_meta_run }}</th>
+          <th scope="col">{{ copy.chart_meta_sha }}</th>
         </tr>
       </thead>
       <tbody>
@@ -28,39 +28,40 @@
     </table>
 {% endmacro %}
 
-{% macro analysis_evidence(panel, page) %}
+{% macro analysis_evidence(panel, copy) %}
   {% if panel.evidence %}
   <details class="provenance-details notebook-calculation">
-    <summary>{{ page.copy.chart_evidence_summary }}</summary>
-    <h3>{{ page.copy.chart_evidence_heading }}</h3>
+    <summary>{{ copy.chart_evidence_summary }}</summary>
+    <h3>{{ copy.chart_evidence_heading }}</h3>
     {% for side in panel.evidence %}
     <section class="notebook-calculation-side">
-      <h4>{{ side.label }} · <a href="{{ base }}{{ side.series_path }}">{{ page.copy.chart_evidence_series_link }}</a></h4>
+      <h4>{{ side.label }} · <a href="{{ base }}{{ side.series_path }}">{{ copy.chart_evidence_series_link }}</a></h4>
       <dl class="provenance-list">
-        <dt>{{ page.copy.chart_evidence_method }}</dt><dd>{{ side.method_text }}</dd>
-        {% if side.formula_text %}<dt>{{ page.copy.chart_evidence_formula }}</dt><dd>{{ side.formula_text }}</dd>{% endif %}
-        {% if side.base_text %}<dt>{{ page.copy.chart_evidence_base }}</dt><dd>{{ side.base_text }}</dd>{% endif %}
-        {% if side.rounding_text %}<dt>{{ page.copy.chart_evidence_rounding }}</dt><dd>{{ side.rounding_text }}</dd>{% endif %}
-        <dt>{{ page.copy.chart_evidence_source_unit }}</dt><dd>{{ side.source_unit_text }}</dd>
-        <dt>{{ page.copy.chart_evidence_chart_unit }}</dt><dd>{{ side.chart_unit_text }}</dd>
+        <dt>{{ copy.chart_evidence_method }}</dt><dd>{{ side.method_text }}</dd>
+        {% if side.formula_text %}<dt>{{ copy.chart_evidence_formula }}</dt><dd>{{ side.formula_text }}</dd>{% endif %}
+        {% if side.base_text %}<dt>{{ copy.chart_evidence_base }}</dt><dd>{{ side.base_text }}</dd>{% endif %}
+        {% if side.rounding_text %}<dt>{{ copy.chart_evidence_rounding }}</dt><dd>{{ side.rounding_text }}</dd>{% endif %}
+        <dt>{{ copy.chart_evidence_source_unit }}</dt><dd>{{ side.source_unit_text }}</dd>
+        <dt>{{ copy.chart_evidence_chart_unit }}</dt><dd>{{ side.chart_unit_text }}</dd>
+        <dt>{{ copy.chart_meta_licence }}</dt><dd>{{ side.licence }}{% if side.licence_url and side.licence_url.startswith('https://') %} · <a href="{{ side.licence_url }}" rel="noopener noreferrer">{{ copy.chart_meta_terms }}</a>{% endif %}</dd>
       </dl>
       {% if side.calculated %}
-      <p class="note">{{ page.copy.chart_evidence_note }}{% if side.note %} {{ side.note }}{% endif %}</p>
+      <p class="note">{{ copy.chart_evidence_note }}{% if side.note %} {{ side.note }}{% endif %}</p>
       {% else %}
-      <p class="note">{{ page.copy.chart_evidence_note_native }}</p>
+      <p class="note">{{ copy.chart_evidence_note_native }}</p>
       {% endif %}
-      <h5>{% if side.calculated %}{{ page.copy.chart_evidence_latest }}{% else %}{{ page.copy.chart_evidence_latest_native }}{% endif %}</h5>
-      {{ evidence_output(side.latest, page) }}
+      <h5>{% if side.calculated %}{{ copy.chart_evidence_latest }}{% else %}{{ copy.chart_evidence_latest_native }}{% endif %}</h5>
+      {{ evidence_output(side.latest, copy) }}
       {% if side.base and side.base.period_text != side.latest.period_text %}
-      <h5>{{ page.copy.chart_evidence_base_output }}</h5>
-      {{ evidence_output(side.base, page) }}
+      <h5>{{ copy.chart_evidence_base_output }}</h5>
+      {{ evidence_output(side.base, copy) }}
       {% endif %}
       {% if side.outputs %}
       <details class="table-details">
-        <summary>{{ page.copy.chart_evidence_inputs }}</summary>
+        <summary>{{ copy.chart_evidence_inputs }}</summary>
         {% for output in side.outputs %}
-        <h5>{{ output.period_text }} · {{ output.value_display }}{% if output.calculated %} <span class="badge badge-quiet">{{ page.copy.chart_calculated_badge }}</span>{% endif %}</h5>
-        {{ evidence_output(output, page) }}
+        <h5>{{ output.period_text }} · {{ output.value_display }}{% if output.calculated %} <span class="badge badge-quiet">{{ copy.chart_calculated_badge }}</span>{% endif %}</h5>
+        {{ evidence_output(output, copy) }}
         {% endfor %}
       </details>
       {% endif %}

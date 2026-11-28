@@ -5,6 +5,7 @@
    by the environment's autoescape. A chart block renders its static SVG; the page-level
    template decides whether the published eligible payload may load the local chart script. #}
 {% from "_chart.html" import chart_shell, chart_meta %}
+{% from "_notebook_evidence.html" import chart_evidence with context %}
 {% from "_ui.html" import btn_class %}
 {% macro block_provenance(chart) %}
 <ul class="chart-source-list">
@@ -93,6 +94,7 @@
     {% call chart_meta() %}{{ block_provenance(block.chart) }}{% endcall %}
     {% endif %}
   </figure>
+  {% if block.chart.analysis %}{{ chart_evidence(block.chart.analysis, notebook_copy) }}{% endif %}
   <p class="download"><a href="{{ base }}/graficos/{{ block.chart.slug }}">Ver gráfico, tabela e proveniência</a></p>
 </section>
 {% endif %}

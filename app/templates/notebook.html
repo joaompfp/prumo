@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon %}
+{% from "_notebook_evidence.html" import chart_evidence with context %}
 {% block title %}{{ page.copy.title }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
 {% block main_class %} notebook-main{% endblock %}
@@ -35,7 +36,7 @@
   {% if page.skipped_count %}<p class="note" role="status">{{ page.skipped_notice }}</p>{% endif %}
 </section>
 
-{% if page.chart_panel.chart %}{% include "_notebook_evidence.html" %}{% endif %}
+{% if page.chart_panel.chart %}{{ chart_evidence(page.chart_panel, page.copy) }}{% endif %}
 
 <details class="notebook-help" id="ajuda">
   <summary>{{ page.copy.help_summary }}</summary>

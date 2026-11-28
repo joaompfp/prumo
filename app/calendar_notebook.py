@@ -572,7 +572,8 @@ def prepare_annual(db: Db, rows: tuple[dict, ...], cards: dict[str, reads.Card],
                       if base_value is not None else None),
                 outputs=outputs,
                 note=_dropped_text(copy, label, side.series.dropped_years),
-            ))
+                licence=reads.source_text(side.row["licence"]),
+                licence_url=side.row["licence_url"]))
         elif any_calculated:
             # A native annual side shares the panel with calculated sides. Its own provenance
             # must survive in the same evidence disclosure; dropping it would hide the source
@@ -592,7 +593,8 @@ def prepare_annual(db: Db, rows: tuple[dict, ...], cards: dict[str, reads.Card],
                 base=None,
                 outputs=(),
                 note="",
-            ))
+                licence=reads.source_text(side.row["licence"]),
+                licence_url=side.row["licence_url"]))
 
     table_rows = tuple(
         notebook_chart.ChartTableRow(

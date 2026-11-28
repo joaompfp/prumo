@@ -1,4 +1,5 @@
 {% from "_chart.html" import chart_shell, chart_meta %}
+{% from "_notebook_evidence.html" import chart_evidence with context %}
 {% set panel = page.analysis %}
 {% set mixed_latest = panel.sides|length > 1 and panel.period_label == notebook_copy.chart_period_mixed %}
 {% macro series_links() %}
@@ -35,6 +36,6 @@
 {% endif %}
 <p class="note notebook-chart-alignment">{{ panel.alignment_text }}</p>
 {% if panel.one_point_note %}<p class="note">{{ panel.one_point_note }}</p>{% endif %}
-{% with page={"chart_panel": panel, "copy": notebook_copy} %}{% include "_notebook_evidence.html" %}{% endwith %}
+{{ chart_evidence(panel, notebook_copy) }}
 <p class="note notebook-caveat">{{ notebook_copy.chart_comparison_note }}</p>
 </div>

@@ -88,15 +88,17 @@ def test_notebook_evidence_preserves_exact_input_and_output_tokens():
         label="Taxa", series_path=f"/series/{HICP}", method_text="Média",
         formula_text="", base_text="", rounding_text=copy.chart_analysis_rounding,
         source_unit_text="%", chart_unit_text="%", calculated=True, latest=output,
-        base=None, outputs=(), note="")
+        base=None, outputs=(), note="", licence="CC BY 4.0",
+        licence_url="https://www.ine.pt/x/terms")
     env = Environment(loader=FileSystemLoader(str(TEMPLATES)),
                       autoescape=select_autoescape(["html"]))
     macro = env.from_string(
         '{% from "_notebook_analysis.html" import analysis_evidence with context %}'
-        "{{ analysis_evidence(panel, page) }}")
-    html = macro.render(base="", panel={"evidence": [side]}, page={"copy": copy})
+        "{{ analysis_evidence(panel, copy) }}")
+    html = macro.render(base="", panel={"evidence": [side]}, copy=copy)
     disclosed = _DISCLOSURE.findall(html)
     assert "6.400123" in disclosed and "1.234568" in disclosed
+    assert "Licença" in html and "CC BY 4.0" in html
 
 
 def test_original_value_macro_escapes_tokens_and_stays_optional():
