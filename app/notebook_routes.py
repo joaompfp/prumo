@@ -7,7 +7,7 @@ a malformed or over-limit address is the same generic 404 as an unpublic page.
 from fastapi import Request
 from fastapi.responses import HTMLResponse
 
-from app import notebook, notebook_chart
+from app import addresses, notebook, notebook_chart
 from ingest.db import ReadOnlyOpenError, read_db_readonly
 
 PAGE_METHODS = ["GET", "HEAD"]
@@ -38,7 +38,10 @@ def add_routes(app, *, templates, render, unavailable) -> None:
         selection = notebook.parse_selection(request.query_params.getlist("s"))
         query = notebook.parse_query(request.query_params.get("q", ""))
         if selection is None or query is None:
-            return noindex(render(templates, request, "404.html", {}, status=404))
+            refs, recovery = addresses.notebook_recovery(request)
+            return noindex(render(templates, request, "400.html", {
+                "recovery_path": recovery, "retained_count": len(refs),
+            }, status=400))
         # Chart parameters are bounded and validated before the read-only handle is opened:
         # repeated singleton parameters, a malformed day and an over-limit group are addresses
         # this page does not serve, not a reason to touch the database.
@@ -46,7 +49,10 @@ def add_routes(app, *, templates, render, unavailable) -> None:
                         for name in notebook_chart.PARAM_NAMES}
         settings = notebook_chart.parse_settings(chart_values, selection)
         if settings is None:
-            return noindex(render(templates, request, "404.html", {}, status=404))
+            refs, recovery = addresses.notebook_recovery(request)
+            return noindex(render(templates, request, "400.html", {
+                "recovery_path": recovery, "retained_count": len(refs),
+            }, status=400))
         data, failure = load(request, lambda db: notebook.page(
             db, selection, query, chart_settings=settings))
         if failure is not None:

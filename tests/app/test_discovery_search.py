@@ -137,8 +137,8 @@ def test_theme_title_matching_respects_filters_and_reports_eligible_counts(monke
 
     everything = reads.search_page(db, "energia")
     assert everything.total == 2
-    assert _ids(everything.rows) == ["eurostat.electricity_price_household.DE",
-                                     "eurostat.electricity_price_household.PT"]
+    assert _ids(everything.rows) == ["eurostat.electricity_price_household.PT",
+                                     "eurostat.electricity_price_household.DE"]
 
     portugal = reads.search_page(db, "energia", group="pt")
     assert portugal.total == 1

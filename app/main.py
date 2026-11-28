@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
 
 from app import (
+    addresses,
     cms_comparisons,
     cms_reads,
     cms_routes,
@@ -111,7 +112,8 @@ def _csv_response(export: reads.CsvExport) -> Response:
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
-    app = FastAPI(title="Prumo", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Prumo", docs_url=None, redoc_url=None, openapi_url=None,
+                  redirect_slashes=False)
     app.state.db_path = db_path or os.environ.get("PRUMO_DB_PATH") or DEFAULT_DB
     templates = _templates()
     app.state.notebook_label = notebook_text("pt").nav_label
@@ -119,7 +121,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        response = await call_next(request)
+        target = addresses.canonical_redirect(request)
+        response = (RedirectResponse(target, status_code=308) if target
+                    else await call_next(request))
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         if request.url.path == "/caderno":
@@ -227,7 +231,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @app.api_route("/pesquisa", methods=PAGE_METHODS, response_class=HTMLResponse)
     def search(request: Request, q: str = "", tema: str = "", grupo: str = "",
-               fonte: str = "", frequencia: str = "", pagina: str = "1"):
+               fonte: str = "", frequencia: str = "", pagina: str = "1",
+               familia: str = "", pais: str = ""):
         page = reads.parse_page_number(pagina)
         raw_refs = request.query_params.getlist("s")
         selection = discovery_selection.parse_references(raw_refs)
@@ -244,11 +249,11 @@ def create_app(db_path: str | None = None) -> FastAPI:
             selection = ()
             duplicates = 0
         elif clear == "filtros":
-            tema = grupo = fonte = frequencia = ""
+            tema = grupo = fonte = frequencia = familia = pais = ""
             page = 1
         elif clear == "pesquisa":
             q = ""
-            tema = grupo = fonte = frequencia = ""
+            tema = grupo = fonte = frequencia = familia = pais = ""
             page = 1
 
         selection = discovery_selection.retire(
@@ -280,7 +285,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         try:
             data = _read(request, lambda db: reads.search_page(
                 db, q, theme=tema, group=grupo, source=fonte, frequency=frequencia,
-                page=page, selection=selection, duplicate_count=duplicates))
+                page=page, selection=selection, duplicate_count=duplicates,
+                family=familia, geography=pais))
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
         return _render(templates, request, "search.html", {

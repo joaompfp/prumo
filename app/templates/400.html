@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Rever configuração do Caderno - Prumo{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block content %}
+<section class="hero error-page">
+  <h1>Rever configuração do Caderno</h1>
+  <p>Um dos parâmetros não é válido. O Caderno admite até doze indicadores, seis no gráfico, uma janela conhecida e datas reais. Parâmetros únicos não podem ser repetidos.</p>
+  <p>Não foram alterados dados nem aplicada uma configuração por omissão.</p>
+  {% if retained_count %}<p>Conservámos {{ retained_count }} referências válidas na ligação de recuperação. Podes rever a seleção e configurar novamente o gráfico.</p>{% endif %}
+  <p><a class="btn btn-primary" href="{{ base }}{{ recovery_path }}">Rever seleção e configurações</a></p>
+  <p><a href="{{ base }}/pesquisa">Explorar o catálogo</a></p>
+</section>
+{% endblock %}

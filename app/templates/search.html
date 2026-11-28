@@ -27,6 +27,8 @@
     <details class="discovery-filters"{% if page.filters_active %} open{% endif %}>
       <summary>{{ icon("filter") }}<span>Filtros{% if page.filters_active %} ativos{% endif %}<span class="sr-only">: tema, geografia, fonte e frequência</span></span>{{ icon("chevron") }}</summary>
       <div class="filters">
+        {{ choice('Indicador e definição', 'familia', page.family_options, page.family, 'Todos os indicadores') }}
+        {{ choice('País ou território', 'pais', page.geography_options, page.geography, 'Todos os países') }}
         {{ choice('Tema', 'tema', page.theme_options, page.theme, 'Todos os temas') }}
         {{ choice('Geografia', 'grupo', page.group_options, page.group) }}
         {{ choice('Fonte', 'fonte', page.source_options, page.source, 'Todas') }}

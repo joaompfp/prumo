@@ -7,12 +7,11 @@ template cannot mutate what the page was assembled from.
 import logging
 import re
 import time
-import unicodedata
 from dataclasses import dataclass
 from typing import Generic, Sequence, TypeVar
 from urllib.parse import urlencode
 
-from app import chart_model, interactive
+from app import chart_model, discovery, interactive
 from app.chart_model import ComparisonModel, LineChartModel
 from app.formatting import (
     decimal_or_none,
@@ -950,6 +949,10 @@ class SearchPage:
     selection_duplicate_notice: str
     selection_limit_notice: str
     selection_chart_notice: str
+    family: str = ""
+    geography: str = ""
+    family_options: tuple[tuple[str, str], ...] = ()
+    geography_options: tuple[tuple[str, str], ...] = ()
 
 
 def _row(row: dict, value: dict, lang: str) -> Row:
@@ -997,8 +1000,9 @@ def _filtered_catalogue(rows: list[dict], *, theme: str = "", group: str = "",
 
 def _ordered_catalogue(rows: list[dict], lang: str) -> list[dict]:
     """Order catalogue rows by reader-facing family, geography and identifier."""
-    return sorted(rows, key=lambda r: (family_title(lang, r["family"]),
-                                       geography_name(lang, r["geography"]), r["id"]))
+    return sorted(rows, key=lambda r: (discovery.sort_key(family_title(lang, r["family"])),
+                                       discovery.sort_key(geography_name(lang, r["geography"])),
+                                       r["id"]))
 
 
 def _page_slice(rows: list[dict], page: int,
@@ -1045,8 +1049,7 @@ def theme(db: Db, code: str, *, group: str = "", source: str = "", frequency: st
 
 
 def _norm(text: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return discovery.normalize(text)
 
 
 def _search_haystack(row: dict, lang: str) -> str:
@@ -1071,7 +1074,7 @@ def _catalogue_haystack(row: dict, lang: str) -> str:
 
 def _search_terms(query: str) -> tuple[str, ...]:
     """The normalised terms of one reader query; an empty query has no terms."""
-    return tuple(term for term in _norm(query.strip()).split() if term)
+    return discovery.terms(query)
 
 
 def _matches_all(row: dict, terms: tuple[str, ...], lang: str, *,
@@ -1082,7 +1085,7 @@ def _matches_all(row: dict, terms: tuple[str, ...], lang: str, *,
     phrase contract byte-identical.
     """
     haystack = _catalogue_haystack(row, lang) if catalogue else _search_haystack(row, lang)
-    haystack = _norm(haystack)
+    haystack = discovery.search_text(haystack)
     return all(term in haystack for term in terms)
 
 
@@ -1111,12 +1114,12 @@ def search(db: Db, query: str, lang: str = "pt") -> tuple[Row, ...]:
     Token matching and full pagination belong to `search_page`; the notebook's
     add/remove workflow continues to consume this existing bounded contract.
     """
-    needle = _norm(query.strip())
+    needle = " ".join(discovery.terms(query))
     if not needle:
         return ()
     matched = []
     for r in catalogue(db):
-        if needle in _norm(_search_haystack(r, lang)):
+        if needle in discovery.search_text(_search_haystack(r, lang)):
             matched.append(r)
             if len(matched) >= SEARCH_CAP:
                 break
@@ -1177,7 +1180,8 @@ def _selection_notices(selection: Sequence[str], duplicate_count: int) -> tuple[
 def search_page(db: Db, query: str = "", *, theme: str = "", group: str = "",
                 source: str = "", frequency: str = "", page: int = 1,
                 lang: str = "pt", selection: Sequence[str] = (),
-                duplicate_count: int = 0) -> SearchPage:
+                duplicate_count: int = 0, family: str = "",
+                geography: str = "") -> SearchPage:
     """The complete served catalogue for `/pesquisa`, with honest counts and state.
 
     Choices are taken from the whole catalogue before any filter is applied. Unknown
@@ -1201,7 +1205,28 @@ def search_page(db: Db, query: str = "", *, theme: str = "", group: str = "",
     matched = [r for r in rows if not terms or _matches_all(r, terms, lang, catalogue=True)]
     filtered = _filtered_catalogue(matched, theme=theme, group=group, source=source,
                                    frequency=frequency)
-    ordered = _ordered_catalogue(filtered, lang)
+    if family:
+        filtered = [r for r in filtered if discovery.family_key(r) == family]
+    if geography:
+        filtered = [r for r in filtered if r["geography"] == geography]
+    countries = {r["geography"] for r in rows}
+    explicit_country = bool(geography or group or any(
+        _norm(geography_name(lang, code)) in " ".join(terms) for code in countries))
+    ordered = sorted(filtered, key=lambda r: discovery.rank(
+        r, terms, _title(r, lang), geography_name(lang, r["geography"]),
+        family_title(lang, r["family"]), prefer_portugal=not explicit_country))
+    families: dict[str, tuple[dict, int]] = {}
+    for candidate in matched:
+        key = discovery.family_key(candidate)
+        example, count = families.get(key, (candidate, 0))
+        families[key] = (example, count + 1)
+    family_options = tuple((key, f"{family_title(lang, row['family'])} · "
+        f"{source_title(lang, row['source'])} · {frequency_text(lang, row['frequency'])} · "
+        f"{base_unit_text(lang, row['unit'])} ({count} {'série' if count == 1 else 'séries'})")
+        for key, (row, count) in sorted(families.items(), key=lambda item:
+            (discovery.sort_key(family_title(lang, item[1][0]["family"])), item[0])))
+    geography_options = tuple((code, geography_name(lang, code)) for code in sorted(
+        countries, key=lambda code: discovery.sort_key(geography_name(lang, code))))
     chunk, page, pages = _page_slice(ordered, page, SEARCH_PAGE_SIZE)
     prepared = _served_rows(db, chunk, lang)
     refs = tuple(selection)
@@ -1211,14 +1236,16 @@ def search_page(db: Db, query: str = "", *, theme: str = "", group: str = "",
     duplicate_notice, limit_notice, chart_notice = _selection_notices(refs, duplicate_count)
     params = ([("q", clean_query)] + [("s", series_id) for series_id in refs]
               + [("tema", theme), ("grupo", group), ("fonte", source),
-                 ("frequencia", frequency)])
+                 ("frequencia", frequency), ("familia", family), ("pais", geography)])
     return SearchPage(
         query=clean_query, notice=notice, rows=prepared, total=len(ordered),
         page=page, pages=pages, per_page=SEARCH_PAGE_SIZE,
         theme=theme, group=group, source=source, frequency=frequency,
         theme_options=theme_options, group_options=GROUPS,
         source_options=source_options, frequency_options=frequency_options,
-        filters_active=any((theme, group, source, frequency)),
+        filters_active=any((theme, group, source, frequency, family, geography)),
+        family=family, geography=geography, family_options=family_options,
+        geography_options=geography_options,
         clear_path=_page_path(
             "/pesquisa", [("q", clean_query)] + [("s", series_id) for series_id in refs], 1),
         prev_path=_page_path("/pesquisa", params, page - 1) if page > 1 else None,
