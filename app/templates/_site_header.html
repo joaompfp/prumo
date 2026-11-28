@@ -1,4 +1,5 @@
 {% from "_ui.html" import icon %}
+{% set page_has_search = page is defined and page.has_hero_search|default(false) %}
 <header class="site-header">
   <div class="wrap masthead">
     <a href="{{ header_nav.home.href }}" class="brand"{% if header_nav.home.current %} aria-current="{{ header_nav.home.current }}"{% endif %}>
@@ -28,7 +29,7 @@
           <span class="app-disclosure-marker">{{ icon("chevron") }}</span>
         </summary>
         <div class="app-panel app-more-panel">
-          {% if header_nav.show_search|default(true) %}
+          {% if header_nav.show_search|default(true) and not page_has_search %}
           <div class="app-panel-group">
             <p class="app-panel-title">Pesquisar séries</p>
             <form class="search app-search" action="{{ header_nav.search_href }}" method="get" role="search">

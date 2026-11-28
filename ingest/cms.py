@@ -37,6 +37,7 @@ MAX_THEME_REFS = 6
 MAX_STEPS = 6
 MAX_SERIES = 6
 MAX_EXTRA_SERIES = MAX_SERIES - 2
+MAX_INITIAL_CARDS = 12
 
 _SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 _REFERENCE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,199}\Z")
@@ -212,6 +213,7 @@ class HeroBlock(_CmsModel):
     note: str = Field(default="", max_length=MAX_TEXT)
     counts: bool = False
     freshness: bool = False
+    search: bool = False
     actions: list[Action] = Field(default_factory=list, max_length=MAX_ACTIONS)
 
     @field_validator("eyebrow")
@@ -316,6 +318,10 @@ class PageDocument(_CmsModel):
     introduction: str = Field(default="", max_length=MAX_TEXT)
     section: Section
     blocks: list[Block] = Field(max_length=MAX_BLOCKS)
+    # Reader layout is optional so every older revision stays canonical and restorable.
+    # None means the complete card run; compact only tightens the authored page shell.
+    initial_cards: int | None = Field(default=None, ge=1, le=MAX_INITIAL_CARDS)
+    compact: bool = False
 
     @field_validator("title")
     @classmethod

@@ -2,7 +2,7 @@
 {% from "_cms_blocks.html" import render_blocks with context %}
 {% from "_ui.html" import btn_class %}
 {% block title %}{{ page.title }} - Prumo{% endblock %}
-{% block main_class %} cms-home-main{% endblock %}
+{% block main_class %} cms-home-main{% if page.compact %} cms-compact{% endif %}{% endblock %}
 {% block content %}
 {% if preview %}
 <div class="preview-banner" role="status">
@@ -20,6 +20,6 @@
 
 {% if page.availability_note %}<p class="note cms-unavailable">{{ page.availability_note }}</p>{% endif %}
 
-{{ render_blocks(page.blocks) }}
+{{ render_blocks(page.groups) }}
 {% endblock %}
 {% block scripts %}{% if page.chart_payload and not preview %}<script src="{{ base }}{{ chart_js }}" defer></script>{% endif %}{% endblock %}

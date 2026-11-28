@@ -107,6 +107,27 @@
     </select>
     {{ field_error('doc-section', error_field, error) }}
   </div>
+  <div class="field">
+    <label class="form-label" for="doc-initial-cards">Cartões visíveis antes de "Ver restantes"</label>
+    {% set selected_initial = doc.initial_cards if doc.initial_cards is defined and doc.initial_cards is not none else '' %}
+    {% set initial_valid = namespace(value=false) %}
+    {% for n in range(1, max_initial_cards + 1) %}{% if selected_initial|string == n|string %}{% set initial_valid.value = true %}{% endif %}{% endfor %}
+    <select class="form-select" id="doc-initial-cards"{{ error_attrs('doc-initial-cards', error_field) }} name="initial_cards">
+      <option value="">Todos (sem limite)</option>
+      {% for n in range(1, max_initial_cards + 1) %}<option value="{{ n }}"{% if selected_initial|string == n|string %} selected{% endif %}>{{ n }}</option>{% endfor %}
+      {% if selected_initial != '' and not initial_valid.value %}<option value="{{ selected_initial }}" selected>valor inválido: {{ selected_initial }}</option>{% endif %}
+    </select>
+    {{ field_error('doc-initial-cards', error_field, error) }}
+    <span class="form-hint">Aplica-se a cada grupo de cartões seguidos; os restantes ficam num "Ver restantes" nativo, sempre acessível.</span>
+  </div>
+  <div class="field">
+    <div class="form-check">
+      <input class="form-check-input" id="doc-compact"{{ error_attrs('doc-compact', error_field) }} type="checkbox" name="compact" value="1"{% if doc.compact is defined and doc.compact %} checked{% endif %}>
+      <label class="form-check-label" for="doc-compact">Apresentação compacta</label>
+    </div>
+    {{ field_error('doc-compact', error_field, error) }}
+    <span class="form-hint">Aproxima a abertura e os cartões sem reduzir a escala de leitura nem os metadados.</span>
+  </div>
 </div>
 </div>
 </details>
@@ -180,6 +201,14 @@
       <label class="form-check-label" for="block-freshness-{{ i }}">Mostrar data da última recolha verificada</label>
     </div>
     <span class="form-hint">Lida da base de dados em cada pedido; não fica guardada no texto.</span>
+  </div>
+  <div class="field span-2">
+    <div class="form-check">
+      <input class="form-check-input" id="block-search-{{ i }}"{{ error_attrs('block-search-' ~ i, error_field) }} type="checkbox" name="block_search_{{ i }}" value="1"{% if b.get('search') %} checked{% endif %}>
+      <label class="form-check-label" for="block-search-{{ i }}">Mostrar pesquisa de séries nesta abertura</label>
+    </div>
+    {{ field_error('block-search-' ~ i, error_field, error) }}
+    <span class="form-hint">A pesquisa global do cabeçalho deixa de ser repetida nesta página; esta continua a ser um formulário GET simples.</span>
   </div>
 </div>
 <div class="form-grid" data-show-for="hero">
@@ -342,6 +371,12 @@
     <div class="form-check">
       <input class="form-check-input" id="add-freshness" type="checkbox" name="add_freshness" value="1">
       <label class="form-check-label" for="add-freshness">Mostrar data da última recolha verificada</label>
+    </div>
+  </div>
+  <div class="field span-2">
+    <div class="form-check">
+      <input class="form-check-input" id="add-search" type="checkbox" name="add_search" value="1">
+      <label class="form-check-label" for="add-search">Mostrar pesquisa de séries nesta abertura</label>
     </div>
   </div>
 </div>

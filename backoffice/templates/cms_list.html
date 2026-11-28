@@ -153,6 +153,26 @@
     {{ field_error('new-page-section', error_field, error) }}
   </div>
   <div class="field">
+    <label class="form-label" for="new-page-initial-cards">Cartões visíveis antes de "Ver restantes"</label>
+    {% set new_initial = values.get('initial_cards', '') if values.get('kind') == 'page' else '' %}
+    {% set new_initial_valid = namespace(value=false) %}
+    {% for n in range(1, max_initial_cards + 1) %}{% if new_initial|string == n|string %}{% set new_initial_valid.value = true %}{% endif %}{% endfor %}
+    <select class="form-select" id="new-page-initial-cards"{{ error_attrs('new-page-initial-cards', error_field) }} name="initial_cards">
+      <option value="">Todos (sem limite)</option>
+      {% for n in range(1, max_initial_cards + 1) %}<option value="{{ n }}"{% if new_initial|string == n|string %} selected{% endif %}>{{ n }}</option>{% endfor %}
+      {% if new_initial != '' and not new_initial_valid.value %}<option value="{{ new_initial }}" selected>valor inválido: {{ new_initial }}</option>{% endif %}
+    </select>
+    {{ field_error('new-page-initial-cards', error_field, error) }}
+    <span class="form-hint">Opcional. Limita cada grupo de cartões seguidos; os restantes ficam num "Ver restantes" nativo.</span>
+  </div>
+  <div class="field">
+    <div class="form-check">
+      <input class="form-check-input" id="new-page-compact"{{ error_attrs('new-page-compact', error_field) }} type="checkbox" name="compact" value="1"{% if values.get('kind') == 'page' and values.get('compact') == '1' %} checked{% endif %}>
+      <label class="form-check-label" for="new-page-compact">Apresentação compacta</label>
+    </div>
+    {{ field_error('new-page-compact', error_field, error) }}
+  </div>
+  <div class="field">
     <label class="form-label" for="new-page-note">Motivo (obrigatório)</label>
     <input class="form-control" id="new-page-note"{{ error_attrs('new-page-note', error_field) }} type="text" name="note" required maxlength="{{ max_text }}" size="50"
      value="{{ values.get('note', '') if values.get('kind') == 'page' else '' }}">

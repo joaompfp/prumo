@@ -7,6 +7,7 @@ first CMS publication; after that the CMS owns `/` and no draft, unpublish or in
 resurrect the old list.
 """
 import re
+from html.parser import HTMLParser
 
 import pytest
 from fastapi.testclient import TestClient
@@ -38,9 +39,15 @@ def _chart(**overrides):
     return data
 
 
-def _page(blocks, *, title=PAGE_TITLE, introduction=INTRODUCTION):
-    return {"title": title, "introduction": introduction, "section": "general",
+def _page(blocks, *, title=PAGE_TITLE, introduction=INTRODUCTION,
+          initial_cards=None, compact=False):
+    data = {"title": title, "introduction": introduction, "section": "general",
             "blocks": blocks}
+    if initial_cards is not None:
+        data["initial_cards"] = initial_cards
+    if compact:
+        data["compact"] = True
+    return data
 
 
 def _publish_page(cms, blocks, *, title=PAGE_TITLE, introduction=INTRODUCTION):
@@ -517,3 +524,88 @@ def test_home_section_links_use_each_public_prefix_and_preview_matches(cms, site
     assert 'href="/dados/temas/energy">Ver temas' in preview
     assert "3 séries de 2 instituições." in preview
     assert "/static/js/prumo-charts" not in preview
+
+
+class _AnchorNesting(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.nested = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            if self.depth:
+                self.nested = True
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.depth:
+            self.depth -= 1
+
+
+def _assert_no_nested_links(html: str) -> None:
+    parser = _AnchorNesting()
+    parser.feed(html)
+    assert parser.nested is False
+
+
+def test_layout_limit_uses_a_native_disclosure_and_hero_search_hides_the_global_one(
+        cms, site_path):
+    meta = cms.prepare_home(actor="owner", note="preparar")
+    blocks = [
+        {"type": "hero", "eyebrow": "Dados oficiais", "title": "Abertura compacta",
+         "note": "Valores confirmados por amostragem e arredondados para leitura; o original acompanha cada série.",
+         "counts": True, "freshness": True, "search": True,
+         "actions": [{"label": "Explorar os dados", "href": "/temas/economy"}]},
+        {"type": "heading", "title": "Números em destaque",
+         "note": "Portugal. Leitura arredondada; o original acompanha cada série."},
+        {"type": "card", "series_id": HICP, "derived_key": None},
+        {"type": "card", "series_id": UNEMP, "derived_key": None},
+        {"type": "card", "series_id": WORLD, "derived_key": None},
+    ]
+    body = _page(blocks, initial_cards=2, compact=True)
+    saved = cms.save("page", HOME_SLUG, meta["version"], body, actor="owner", note="editar")
+    cms.publish("page", HOME_SLUG, saved["version"], actor="owner", note="publicar")
+
+    html = _home(site_path).text
+    assert '<main id="conteudo" class="wrap cms-home-main cms-compact">' in html
+    assert html.count('name="q"') == 1
+    assert 'action="/pesquisa"' in html
+    assert 'id="cms-hero-search-1"' in html
+    assert "Pesquisar séries" in html
+
+    assert '<details class="cards-overflow">' in html
+    assert "Ver restantes (1)" in html
+    open_part, overflow = html.split('<details class="cards-overflow">', 1)
+    assert open_part.count('<article class="card">') == 2
+    assert overflow.count('<article class="card">') == 1
+
+    assert "Série e proveniência" not in html
+    assert html.count('class="card-title-link"') == 3
+    assert html.count('class="btn btn-link card-create"') == 3
+    assert 'aria-label="Criar caderno para ' in html
+    assert html.count('class="card-spark"') == 3
+    assert html.count('class="card-source"') == 3
+    _assert_no_nested_links(html)
+
+    name, view = cms.preview("page", HOME_SLUG)
+    preview = _templates().env.get_template(name).render(
+        page=view, preview=True, admin_base="/dados/admin/cms/page/inicio",
+        base="/dados", nav=[], path="/dados/admin/cms/page/inicio/preview")
+    assert "cms-home-main cms-compact" in preview
+    assert "cards-overflow" in preview and "Ver restantes (1)" in preview
+    assert preview.count('name="q"') == 1
+    assert 'href="/dados/caderno?s=' in preview
+    assert "/static/js/prumo-charts" not in preview
+    _assert_no_nested_links(preview)
+
+
+def test_older_revisions_without_layout_fields_keep_the_whole_card_grid(cms, site_path):
+    _publish_prepared(cms)
+    html = _home(site_path).text
+    assert "cms-compact" not in html
+    assert "cards-overflow" not in html
+    assert "cms-hero-search" not in html
+    assert html.count('name="q"') == 1  # the ordinary masthead search remains
+    assert html.count('class="card-title-link"') == 2
+    assert "Série e proveniência" not in html

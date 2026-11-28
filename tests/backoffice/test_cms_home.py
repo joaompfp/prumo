@@ -432,7 +432,8 @@ def test_the_seed_fits_the_full_twelve_card_current_homepage(tmp_path):
     assert "12 séries de 3 instituições." in html
     assert "Última recolha verificada: 13/11/2026, 00:00 UTC" in html
     for item in pt.CURATED_HOME:
-        assert f">{item['label']}</p>" in html
+        assert f">{item['label']}</a></p>" in html
+    assert "Série e proveniência" not in html
     assert "Instituições publicadas" in html
     assert "A cadeia de verificação" in html
 

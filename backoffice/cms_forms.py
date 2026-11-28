@@ -21,6 +21,7 @@ from ingest import cms as documents
 from ingest.cms import (
     MAX_ACTIONS,
     MAX_BLOCKS,
+    MAX_INITIAL_CARDS,
     MAX_STEPS,
     MAX_TEXT,
     MAX_THEME_REFS,
@@ -45,14 +46,14 @@ _ANALYTICAL_FIELDS = frozenset(
 _SCALARS = frozenset({
     "title", "introduction", "section", "note", "note_text", "version", "block_count",
     "op", "kind", "slug", "new_slug", "revision_id", "series_a", "series_b",
-    "derived_key", "window", "scale", "day",
+    "derived_key", "window", "scale", "day", "initial_cards", "compact",
 }) | _ANALYTICAL_FIELDS
 _BLOCK = re.compile(
     r"block_(type|text|series|derived|chart|label|eyebrow|title|note|counts|freshness|"
-    r"link_label|link_href|theme|step_label|step_text)_([0-9]{1,2})(?:_([0-9]{1,2}))?\Z")
+    r"search|link_label|link_href|theme|step_label|step_text)_([0-9]{1,2})(?:_([0-9]{1,2}))?\Z")
 _ADD = re.compile(
     r"add_(type|text|series|derived|chart|label|eyebrow|title|note|counts|freshness|"
-    r"link_label|link_href|theme|step_label|step_text)(?:_([0-9]{1,2}))?\Z")
+    r"search|link_label|link_href|theme|step_label|step_text)(?:_([0-9]{1,2}))?\Z")
 _SLOT_LIMITS = {
     "link_label": MAX_ACTIONS, "link_href": MAX_ACTIONS,
     "theme": MAX_THEME_REFS, "step_label": MAX_STEPS, "step_text": MAX_STEPS,
@@ -166,6 +167,32 @@ def block_count(fields: dict[str, str]) -> int:
     return count
 
 
+def layout_fields(fields: dict[str, str]) -> dict:
+    """Optional reader-layout controls, omitted when the operator leaves them at default.
+
+    The document contract keeps both fields absent from older revisions. The editor must do
+    the same on a new save: an empty select removes `initial_cards`, and an unchecked box
+    removes `compact` rather than materializing a default into the stored body.
+    """
+    layout: dict = {}
+    selected = fields.get("initial_cards", "").strip()
+    if selected:
+        try:
+            count = parse_int(selected, field="cartões na primeira vista")
+        except ValueError:
+            raise FormError(
+                f"cartões na primeira vista: indique um número entre 1 e {MAX_INITIAL_CARDS}",
+                field="initial_cards") from None
+        if not 1 <= count <= MAX_INITIAL_CARDS:
+            raise FormError(
+                f"cartões na primeira vista: indique um número entre 1 e {MAX_INITIAL_CARDS}",
+                field="initial_cards")
+        layout["initial_cards"] = count
+    if fields.get("compact") == "1":
+        layout["compact"] = True
+    return layout
+
+
 def _block_anchor(fields: dict[str, str], where: str) -> str | None:
     match = re.search(r"[Bb]loco (\d+)", where)
     return f"bloco-{match.group(1)}" if match else None
@@ -250,7 +277,7 @@ def page_body(fields: dict[str, str]) -> dict:
                 "chart_slug": fields.get(f"block_chart_{index}", ""),
             })
         elif kind == "hero":
-            blocks.append({
+            block = {
                 "type": "hero",
                 "eyebrow": fields.get(f"block_eyebrow_{index}", ""),
                 "title": fields.get(f"block_title_{index}", ""),
@@ -259,7 +286,10 @@ def page_body(fields: dict[str, str]) -> dict:
                 "freshness": fields.get(f"block_freshness_{index}", "") == "1",
                 "actions": _links(fields, f"block_link_label_{index}_",
                                   f"block_link_href_{index}_", where),
-            })
+            }
+            if fields.get(f"block_search_{index}", "") == "1":
+                block["search"] = True
+            blocks.append(block)
         elif kind == "heading":
             blocks.append({
                 "type": "heading",
@@ -304,6 +334,7 @@ def page_body(fields: dict[str, str]) -> dict:
         "introduction": fields.get("introduction", ""),
         "section": fields.get("section", ""),
         "blocks": blocks,
+        **layout_fields(fields),
     }
 
 
@@ -428,7 +459,7 @@ def add_block(fields: dict[str, str]) -> dict:
     if kind == "chart":
         return {"type": "chart", "chart_slug": fields.get("add_chart", "")}
     if kind == "hero":
-        return {
+        block = {
             "type": "hero",
             "eyebrow": fields.get("add_eyebrow", ""),
             "title": fields.get("add_title", ""),
@@ -437,6 +468,9 @@ def add_block(fields: dict[str, str]) -> dict:
             "freshness": fields.get("add_freshness", "") == "1",
             "actions": _links(fields, "add_link_label_", "add_link_href_", "Novo bloco"),
         }
+        if fields.get("add_search", "") == "1":
+            block["search"] = True
+        return block
     if kind == "heading":
         return {"type": "heading", "title": fields.get("add_title", ""),
                 "note": fields.get("add_note", "")}
@@ -537,6 +571,7 @@ def submitted_document(kind: str, fields: dict[str, str]) -> dict:
                 block["eyebrow"] = merged.get(f"block_eyebrow_{index}", "")
                 block["counts"] = merged.get(f"block_counts_{index}", "") == "1"
                 block["freshness"] = merged.get(f"block_freshness_{index}", "") == "1"
+                block["search"] = merged.get(f"block_search_{index}", "") == "1"
                 block["actions"] = [
                     {"label": merged.get(f"block_link_label_{index}_{position}", ""),
                      "href": merged.get(f"block_link_href_{index}_{position}", "")}
@@ -574,6 +609,8 @@ def submitted_document(kind: str, fields: dict[str, str]) -> dict:
         "title": fields.get("title", ""),
         "introduction": fields.get("introduction", ""),
         "section": fields.get("section", ""),
+        "initial_cards": fields.get("initial_cards", ""),
+        "compact": fields.get("compact", "") == "1",
         "blocks": blocks,
     }
 
@@ -622,12 +659,13 @@ def document_from_fields(kind: str, fields: dict[str, str],
 
 _FIELD_TEXT = {
     "title": "título", "introduction": "introdução", "section": "secção",
+    "initial_cards": "cartões na primeira vista", "compact": "apresentação compacta",
     "series_a": "série A", "series_b": "série B", "series_extra": "série adicional",
     "derived_key": "série calculada", "window": "janela", "scale": "escala",
     "frequency": "frequência", "transform": "transformação", "base": "ano base",
     "comparison_group": "categoria de comparação", "day": "dia UTC",
     "note": "nota", "text": "texto", "label": "etiqueta", "href": "endereço",
-    "themes": "temas", "steps": "passos", "actions": "ligações",
+    "themes": "temas", "steps": "passos", "actions": "ligações", "search": "pesquisa de séries",
 }
 
 
@@ -664,7 +702,7 @@ def _loc_field(kind: str, loc) -> str | None:
     if head == "type":
         return f"block_type_{index}"
     if head in ("text", "series_id", "chart_slug", "label", "eyebrow", "title",
-                "note", "counts", "freshness"):
+                "note", "counts", "freshness", "search"):
         return f"block_{head}_{index}"
     if head == "derived_key":
         return f"block_derived_{index}"
@@ -758,6 +796,10 @@ def _dom_field(kind: str, fields: dict[str, str], name: str, *, create: bool,
             return f"{prefix}-reason" if kind == "chart" else f"{prefix}-note"
         if name == "section":
             return f"{prefix}-section"
+        if name == "initial_cards":
+            return f"{prefix}-initial-cards"
+        if name == "compact":
+            return f"{prefix}-compact"
         if name == "series_a":
             return f"{prefix}-series-0"
         if name == "series_b":
@@ -800,6 +842,10 @@ def _dom_field(kind: str, fields: dict[str, str], name: str, *, create: bool,
         return f"doc-{'title' if name == 'title' else 'introduction'}"
     if name == "section":
         return "doc-section"
+    if name == "initial_cards":
+        return "doc-initial-cards"
+    if name == "compact":
+        return "doc-compact"
     if name == "new_slug":
         return "duplicate-slug"
     return name.replace("_", "-")
@@ -835,6 +881,7 @@ def form_error_view(kind: str, fields: dict[str, str], exc: FormError, *,
             match = re.match(r"block-[^-]+-(\d+)", exc.field)
             if match:
                 exc.anchor = f"bloco-{int(match.group(1)) + 1}"
-        elif exc.field in ("doc-title", "doc-introduction", "doc-section"):
+        elif exc.field in ("doc-title", "doc-introduction", "doc-section",
+                           "doc-initial-cards", "doc-compact"):
             exc.anchor = "identity-card"
     return exc

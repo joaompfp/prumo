@@ -145,6 +145,7 @@ class HeroBlockView:
     counts_text: str
     freshness_text: str
     actions: tuple[ActionView, ...]
+    search: bool = False
 
 
 @dataclass(frozen=True)
@@ -200,6 +201,33 @@ class CardBlockView:
 
 
 @dataclass(frozen=True)
+class CardRunView:
+    """One contiguous authored card run, split by the page's optional first-view limit.
+
+    The template renders `shown_cards` in the open grid and wraps `remaining_cards` in one
+    native disclosure. `initial_cards` is already bounded and clamped to this run, so the
+    reader can always reach every card without JavaScript.
+    """
+
+    type: str
+    cards: tuple[reads.Card, ...]
+    initial_cards: int
+    has_overflow: bool
+
+    @property
+    def shown_cards(self) -> tuple[reads.Card, ...]:
+        return self.cards[:self.initial_cards]
+
+    @property
+    def remaining_cards(self) -> tuple[reads.Card, ...]:
+        return self.cards[self.initial_cards:]
+
+    @property
+    def remaining_count(self) -> int:
+        return len(self.cards) - self.initial_cards
+
+
+@dataclass(frozen=True)
 class ChartBlockView:
     type: str
     chart: CmsChartView
@@ -219,11 +247,46 @@ class CmsPageView:
     blocks: tuple[BlockView, ...]
     has_charts: bool
     availability_note: str
+    initial_cards: int | None = None
+    compact: bool = False
 
     @property
     def has_hero(self) -> bool:
         """True when the author placed a hero block: the home shell must not add a second."""
         return any(isinstance(block, HeroBlockView) for block in self.blocks)
+
+    @property
+    def has_hero_search(self) -> bool:
+        """True when this page carries its own series search in the authored hero."""
+        return any(isinstance(block, HeroBlockView) and block.search for block in self.blocks)
+
+    @property
+    def groups(self) -> tuple[BlockView | CardRunView, ...]:
+        """Reader order with each contiguous card run prepared as one optional disclosure.
+
+        Grouping happens after eligibility drops, so a withdrawn card never leaves a hole or
+        shifts which cards count as the first view. Without `initial_cards` every run is shown
+        whole, preserving the existing canonical markup for older revisions.
+        """
+        out: list[BlockView | CardRunView] = []
+        run: list[reads.Card] = []
+
+        def close_run() -> None:
+            if not run:
+                return
+            limit = len(run) if self.initial_cards is None else min(self.initial_cards, len(run))
+            out.append(CardRunView(type="cards", cards=tuple(run), initial_cards=limit,
+                                   has_overflow=limit < len(run)))
+            run.clear()
+
+        for block in self.blocks:
+            if isinstance(block, CardBlockView):
+                run.append(block.card)
+                continue
+            close_run()
+            out.append(block)
+        close_run()
+        return tuple(out)
 
     @property
     def chart_payload(self) -> dict | None:
@@ -681,7 +744,8 @@ def _hero_view(block: documents.HeroBlock, facts: dict | None) -> HeroBlockView:
         type="hero", eyebrow=block.eyebrow, title=block.title,
         paragraphs=_paragraphs(block.note), counts_text=counts_text,
         freshness_text=freshness_text,
-        actions=tuple(_action_view(action) for action in block.actions))
+        actions=tuple(_action_view(action) for action in block.actions),
+        search=block.search)
 
 
 def _themes_view(db: Db, slug: str, block: documents.ThemesBlock,
@@ -778,7 +842,8 @@ def _page_view(db: Db, slug: str, doc: documents.PageDocument, lang: str) -> Cms
         slug=slug, title=doc.title, introduction=_paragraphs(doc.introduction),
         section=doc.section, section_text=section_title(lang, doc.section),
         blocks=tuple(blocks), has_charts=has_charts,
-        availability_note=AVAILABILITY_NOTE if dropped else "")
+        availability_note=AVAILABILITY_NOTE if dropped else "",
+        initial_cards=doc.initial_cards, compact=doc.compact)
 
 
 def _published_page(db: Db, slug: str) -> documents.PageDocument | None:

@@ -322,6 +322,29 @@
 .cms-home-main > .section-head { margin-block: 16px 12px; }
 .cms-home-main .section-head h2 { font-family: var(--sans); }
 .cms-home-main .card-label { font-family: var(--sans); }
+
+/* Authored home search: one native GET form inside the CMS hero. Its presence hides the
+   duplicate global search in the masthead without changing the rest of the shell. */
+.cms-hero-search { margin: 14px 0 4px; max-width: 34rem; }
+.cms-hero-search .form-control { min-height: 44px; padding: 8px 10px; font-size: 0.9rem; }
+.cms-hero-search .btn { min-height: 44px; padding: 8px 14px; font-size: 0.85rem; }
+.cms-hero-search .input-group { width: 100%; }
+
+/* Compact is an authored page class, not a new global scale. It only tightens vertical
+   rhythm around the existing hero, sections and card grid; type, metadata and sparklines
+   keep their approved sizes. */
+.cms-compact .hero { padding: 8px 0 6px; }
+.cms-compact .hero h1 { font-size: clamp(1.35rem, 3.8vw, 1.65rem); }
+.cms-compact .hero .lede { margin-top: 8px; margin-bottom: 8px; }
+.cms-compact .hero-actions { margin: 6px 0 4px; gap: 6px; }
+.cms-compact .hero-actions .btn { padding-inline: 12px; }
+.cms-compact .hero .freshness { margin-top: 2px; }
+.cms-compact .cms-hero-search { margin-top: 8px; }
+.cms-compact > .section-head { margin-block: 8px 6px; padding-bottom: 6px; }
+.cms-compact section { margin-block: 24px; }
+.cms-compact .cards { gap: 14px; }
+.cms-compact .card { padding: 16px; }
+.cms-compact .cards-overflow { margin-top: 12px; }
 @media (max-width: 600px) {
   .notebook-chart-options .settings-group { border-inline: 0; border-radius: 0; padding-inline: 0; }
 }

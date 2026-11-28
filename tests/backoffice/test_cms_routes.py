@@ -127,9 +127,13 @@ def chart_create(client, slug="inflacao", title="Inflação em Portugal",
 
 
 def page_form(version, title="Preços no consumidor", intro="", section="economy",
-              blocks=(), op="save", note="guardar"):
+              blocks=(), op="save", note="guardar", initial_cards=None, compact=False):
     data = {"version": str(version), "title": title, "introduction": intro,
             "section": section, "block_count": str(len(blocks)), "note": note, "op": op}
+    if initial_cards is not None:
+        data["initial_cards"] = str(initial_cards)
+    if compact:
+        data["compact"] = "1"
     for index, block in enumerate(blocks):
         data[f"block_type_{index}"] = block["type"]
         data[f"block_text_{index}"] = block.get("text", "")
@@ -144,6 +148,8 @@ def page_form(version, title="Preços no consumidor", intro="", section="economy
             data[f"block_counts_{index}"] = "1"
         if block.get("freshness"):
             data[f"block_freshness_{index}"] = "1"
+        if block.get("search"):
+            data[f"block_search_{index}"] = "1"
         for position, action in enumerate(block.get("actions", [])):
             data[f"block_link_label_{index}_{position}"] = action["label"]
             data[f"block_link_href_{index}_{position}"] = action["href"]
@@ -189,6 +195,63 @@ def test_create_page_redirects_to_editor_and_records_the_actor(env):
     assert 'name="block_count" value="0"' in editor.text
     assert 'action="/cms/page/precos/save"' in editor.text
     assert "Motivo" in editor.text
+
+
+def test_page_layout_and_hero_search_round_trip_with_recovery(env):
+    c = env.client()
+    assert page_create(c).status_code == 303
+    hero = {"type": "hero", "eyebrow": "Abertura", "title": "Abertura da página",
+            "note": "Uma nota editorial.", "counts": True, "freshness": True,
+            "search": True}
+    first = c.post("/cms/page/precos/save",
+                   data=page_form(1, blocks=[hero], initial_cards=4, compact=True),
+                   headers=ORIGIN)
+    assert first.status_code == 303
+
+    body = json.loads(env.revisions("page", "precos")[0]["body_json"])
+    assert body["initial_cards"] == 4
+    assert body["compact"] is True
+    assert body["blocks"][0]["search"] is True
+
+    editor = c.get("/cms/page/precos").text
+    assert 'name="initial_cards"' in editor and 'name="compact"' in editor
+    assert '<option value="4" selected>4</option>' in editor
+    assert 'id="doc-compact" type="checkbox" name="compact" value="1" checked' in editor
+    assert 'id="block-search-0" type="checkbox" name="block_search_0" value="1" checked' in editor
+
+    invalid = page_form(2, blocks=[hero], initial_cards=13, compact=True)
+    refused = c.post("/cms/page/precos/save", data=invalid, headers=ORIGIN)
+    assert refused.status_code == 422
+    assert "cartões na primeira vista" in refused.text
+    assert '<option value="13" selected>valor inválido: 13</option>' in refused.text
+    assert 'name="compact" value="1" checked' in refused.text
+    assert 'name="version" value="2"' in refused.text
+    assert json.loads(env.revisions("page", "precos")[0]["body_json"])["initial_cards"] == 4
+
+    cleared = page_form(2, blocks=[{**hero, "search": False}], initial_cards="")
+    assert c.post("/cms/page/precos/save", data=cleared, headers=ORIGIN).status_code == 303
+    cleared_body = json.loads(env.revisions("page", "precos")[0]["body_json"])
+    assert "initial_cards" not in cleared_body
+    assert "compact" not in cleared_body
+    assert "search" not in cleared_body["blocks"][0]
+
+    invalid_create = page_create(c, slug="outra", initial_cards="13")
+    assert invalid_create.status_code == 422
+    assert '<option value="13" selected>valor inválido: 13</option>' in invalid_create.text
+    assert 'id="new-page-initial-cards"' in invalid_create.text
+    assert env.meta("page", "outra") is None
+
+    created = page_create(c, slug="layout", initial_cards="3", compact="1")
+    assert created.status_code == 303
+    created_body = json.loads(env.revisions("page", "layout")[0]["body_json"])
+    assert created_body["initial_cards"] == 3 and created_body["compact"] is True
+
+    add = page_form(1, blocks=[], op="add", initial_cards=3, compact=True)
+    add.update({"add_type": "hero", "add_title": "Abertura", "add_search": "1"})
+    assert c.post("/cms/page/layout/save", data=add, headers=ORIGIN).status_code == 303
+    added_body = json.loads(env.revisions("page", "layout")[0]["body_json"])
+    assert added_body["initial_cards"] == 3 and added_body["compact"] is True
+    assert added_body["blocks"][0]["search"] is True
 
 
 def test_save_and_add_move_remove_blocks_in_order(env):

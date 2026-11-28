@@ -62,6 +62,9 @@ from backoffice.cms_forms import (
     document_from_fields as _document_from_fields,
 )
 from backoffice.cms_forms import (
+    layout_fields as _layout_fields,
+)
+from backoffice.cms_forms import (
     note as _note,
 )
 from backoffice.cms_forms import (
@@ -82,6 +85,7 @@ from ingest.cms import (
     KINDS,
     MAX_ACTIONS,
     MAX_BLOCKS,
+    MAX_INITIAL_CARDS,
     MAX_REFERENCE,
     MAX_SLUG,
     MAX_STEPS,
@@ -186,13 +190,23 @@ def _chart_diff_fields(doc: dict) -> tuple[tuple[str, object], ...]:
     )
 
 
+def _page_layout_text(key: str, value) -> str:
+    if key == "initial_cards":
+        return "Todos" if value in (None, "") else f"{value} cartões"
+    if key == "compact":
+        return "Sim" if value else "Não"
+    return _short(value) or "(vazio)"
+
+
 def _diff(kind: str, live: dict | None, draft: dict | None) -> list[dict[str, str]]:
     """The fields that publishing would change, in the operator's words."""
     if live is None or not isinstance(draft, dict):
         return []
     rows: list[dict[str, str]] = []
     if kind == "page":
-        fields = (("Título", "title"), ("Introdução", "introduction"), ("Secção", "section"))
+        fields = (("Título", "title"), ("Introdução", "introduction"), ("Secção", "section"),
+                  ("Cartões na primeira vista", "initial_cards"),
+                  ("Apresentação compacta", "compact"))
     else:
         fields = _chart_diff_fields(draft)
         live_fields = dict(_chart_diff_fields(live))
@@ -205,8 +219,9 @@ def _diff(kind: str, live: dict | None, draft: dict | None) -> list[dict[str, st
     for label, key in fields:
         before, after = live.get(key), draft.get(key)
         if before != after:
-            rows.append({"field": label, "live": _short(before) or "(vazio)",
-                         "draft": _short(after) or "(vazio)"})
+            rows.append({"field": label,
+                         "live": _page_layout_text(key, before),
+                         "draft": _page_layout_text(key, after)})
     if kind == "page":
         old, new = live.get("blocks") or [], draft.get("blocks") or []
         if len(old) != len(new):
@@ -361,6 +376,7 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
             windows=_WINDOWS, scales=_SCALES, max_blocks=MAX_BLOCKS, max_slug=MAX_SLUG,
             max_title=MAX_TITLE, max_text=MAX_TEXT, max_reference=MAX_REFERENCE,
             max_actions=MAX_ACTIONS, max_theme_refs=MAX_THEME_REFS, max_steps=MAX_STEPS,
+            max_initial_cards=MAX_INITIAL_CARDS,
             error=error, error_field=error_field, error_anchor=error_anchor,
             error_tech=error_tech, is_home=(kind == "page" and slug == HOME_SLUG),
             values=values or {}, expected_version=expected_version)
@@ -384,6 +400,7 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
             choices=choices, values=recovery, chart_doc=chart_doc, home=home, library=library,
             sections=_SECTIONS, windows=_WINDOWS, scales=_SCALES,
             max_blocks=MAX_BLOCKS, max_slug=MAX_SLUG, max_title=MAX_TITLE, max_text=MAX_TEXT,
+            max_initial_cards=MAX_INITIAL_CARDS,
             error=error, error_field=error_field, error_anchor=error_anchor,
             error_tech=error_tech)
 
@@ -484,6 +501,7 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
                 "introduction": fields.get("introduction", ""),
                 "section": fields.get("section", ""),
                 "blocks": [],
+                **_layout_fields(fields),
             })
             validate_document(kind, body)
         except FormError as exc:

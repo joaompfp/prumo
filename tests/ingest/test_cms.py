@@ -242,6 +242,42 @@ def test_older_card_bodies_without_the_optional_label_stay_canonical():
     assert cms.require_canonical_body("page", raw) == raw
 
 
+def test_page_layout_fields_are_optional_bounded_and_stay_absent_when_old():
+    raw = canonical_page(initial_cards=4, compact=True)
+    payload = json.loads(raw)
+    assert payload["initial_cards"] == 4 and payload["compact"] is True
+    document = cms.parse_body("page", raw)
+    assert isinstance(document, cms.PageDocument)
+    assert document.initial_cards == 4 and document.compact is True
+    assert cms.canonical_body(document) == raw
+
+    older = canonical_page()
+    assert "initial_cards" not in json.loads(older)
+    assert "compact" not in json.loads(older)
+    assert cms.canonical_body(cms.parse_body("page", older)) == older
+
+    for bad in (0, 13, -1):
+        with pytest.raises(ValidationError):
+            canonical_page(initial_cards=bad)
+    with pytest.raises(ValidationError):
+        canonical_page(initial_cards="4")
+    with pytest.raises(ValidationError):
+        canonical_page(compact="yes")
+
+
+def test_hero_search_is_optional_and_does_not_rewrite_older_heroes():
+    hero = home_blocks()[0]
+    raw = canonical_page(blocks=[{**hero, "search": True}])
+    assert json.loads(raw)["blocks"][0]["search"] is True
+    assert cms.canonical_body(cms.parse_body("page", raw)) == raw
+
+    older = canonical_page(blocks=[hero])
+    assert "search" not in json.loads(older)["blocks"][0]
+    assert cms.canonical_body(cms.parse_body("page", older)) == older
+    with pytest.raises(ValidationError):
+        canonical_page(blocks=[{**hero, "search": "yes"}])
+
+
 @pytest.mark.parametrize("href", [
     "javascript:alert(1)", "https://example.com/x", "//example.com/x", "/x y",
     "/x\\y", "", "/" + "a" * 201,

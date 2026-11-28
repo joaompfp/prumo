@@ -1,9 +1,11 @@
 {# One renderer for an authored page and the CMS homepage.
 
-   Contiguous card blocks share a single responsive `.cards` grid, so the order of blocks is
-   preserved while the cards land in one grid instead of one grid per card. Text stays escaped
-   by the environment's autoescape. A chart block renders its static SVG; the page-level
-   template decides whether the published eligible payload may load the local chart script. #}
+   `page.groups` joins each contiguous card run before rendering, so the authored order is
+   preserved while the run can show its first N cards and keep the rest in one native
+   disclosure. Every card is ordinary HTML and remains reachable without JavaScript. Text
+   stays escaped by the environment's autoescape. A chart block renders its static SVG; the
+   page-level template decides whether the published eligible payload may load the local
+   chart script. #}
 {% from "_chart.html" import chart_shell, chart_meta %}
 {% from "_notebook_evidence.html" import chart_evidence with context %}
 {% from "_ui.html" import btn_class %}
@@ -12,15 +14,36 @@
   {% for line in chart.provenance %}<li>{{ line.title }}. Fonte: {{ line.source_title }}. Último período desenhado: {{ line.period_text }}.</li>{% endfor %}
 </ul>
 {% endmacro %}
-{% macro render_blocks(blocks) %}
-{% set state = namespace(cards_open=false) %}
-{% for block in blocks %}
-{% if block.type == "card" %}
-{% if not state.cards_open %}<div class="cards">{% set state.cards_open = true %}{% endif %}
-{% with card = block.card, card_create_path = notebook_path([block.card.series_id]) %}{% include "_card.html" %}{% endwith %}
-{% if loop.last or blocks[loop.index].type != "card" %}
-</div>{% set state.cards_open = false %}
+{% macro cms_card(card) %}
+{%- set card_create_path = notebook_path([card.series_id]) -%}
+<article class="card">
+  <p class="card-label"><a class="card-title-link" href="{{ base }}{{ card.href }}">{{ card.label }}</a></p>
+  <p class="card-value{% if card.value_display|length > 9 %} card-value--long{% endif %}">{{ card.value_display | replace('\u00a0', ' ') }} <span class="card-unit">{% if card.value_scale_text %}{{ card.value_scale_text }}{% else %}{{ card.unit_text }}{% endif %}</span></p>
+  <p class="card-period">{{ card.period_text }}</p>
+  <p class="card-tags">{% if card.status_text %}<span class="flag">{{ card.status_text }}</span>{% endif %}</p>
+  <p class="calc-line">{% if card.derived_value_display %}{{ card.derived_label }}: {{ card.derived_value_display | replace('\u00a0', ' ') }} {{ card.derived_unit_text }} <span class="calc-period">{{ card.derived_period_text }}</span> <span class="badge calc-badge">Calculado</span>{% endif %}</p>
+  <div class="card-spark">{{ spark(card.spark_points) }}</div>
+  <p class="card-source">{{ card.source_title }} · recolhido a {{ card.fetched_text }}</p>
+  <p class="card-actions"><a class="{{ btn_class('link', 'card-create') }}" href="{{ base }}{{ card_create_path }}" aria-label="Criar caderno para {{ card.title }}">Criar caderno</a></p>
+</article>
+{%- endmacro %}
+{% macro cms_card_run(group) %}
+<div class="cards">
+  {% for card in group.shown_cards %}{{ cms_card(card) }}{% endfor %}
+</div>
+{% if group.has_overflow %}
+<details class="cards-overflow">
+  <summary>Ver restantes ({{ group.remaining_count }})</summary>
+  <div class="cards cards-overflow-grid">
+    {% for card in group.remaining_cards %}{{ cms_card(card) }}{% endfor %}
+  </div>
+</details>
 {% endif %}
+{% endmacro %}
+{% macro render_blocks(groups) %}
+{% for block in groups %}
+{% if block.type == "cards" %}
+{{ cms_card_run(block) }}
 {% elif block.type == "text" %}
 <div class="cms-text">
   {% for paragraph in block.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
@@ -32,6 +55,15 @@
   {% if block.counts_text or block.paragraphs %}
   <p class="lede">{% if block.counts_text %}{{ block.counts_text }}{% if block.paragraphs %} {% endif %}{% endif %}{% if block.paragraphs %}{{ block.paragraphs[0] }}{% endif %}</p>
   {% for paragraph in block.paragraphs[1:] %}<p class="lede">{{ paragraph }}</p>{% endfor %}
+  {% endif %}
+  {% if block.search %}
+  <form class="cms-hero-search" action="{{ base }}/pesquisa" method="get" role="search">
+    <label class="sr-only" for="cms-hero-search-{{ loop.index }}">Pesquisar séries</label>
+    <div class="input-group">
+      <input class="form-control" id="cms-hero-search-{{ loop.index }}" name="q" type="search" placeholder="Pesquisar séries: inflação, desemprego, eletricidade" autocomplete="off">
+      <button class="btn btn-primary" type="submit">Procurar</button>
+    </div>
+  </form>
   {% endif %}
   {% if block.actions %}
   <p class="hero-actions">
