@@ -325,14 +325,16 @@ def test_prepared_body_holds_the_complete_current_copy_and_no_live_facts(env):
     assert hero == {
         "type": "hero", "eyebrow": "Dados oficiais · proveniência verificada",
         "title": "Estatísticas oficiais, com a proveniência à vista.",
-        "note": "Cada valor liga à publicação original, à data em que foi recolhido e à "
-                "verificação independente que o acompanhou.",
+        "note": ("Os valores publicados aparecem arredondados na apresentação; os valores "
+                 "calculados pelo Prumo estão assinalados. A verificação independente compara "
+                 "uma amostra de cada conjunto, não cada valor."),
         "counts": True, "freshness": True,
         "actions": [{"label": "Explorar os dados", "href": "/temas/economy"},
                     {"label": "Como verificamos", "href": "/metodologia"}],
     }
     assert heading == {"type": "heading", "title": "Números em destaque",
-                       "note": "Portugal. Valores publicados tal como a fonte os publica."}
+                       "note": ("Portugal. Valores publicados pelas instituições, arredondados "
+                                "na apresentação; os valores calculados estão assinalados.")}
     assert card["label"] == "Inflação (IHPC)"
     assert themes == {"type": "themes", "title": "Temas",
                       "note": "Todo o catálogo, por assunto.",
@@ -342,9 +344,11 @@ def test_prepared_body_holds_the_complete_current_copy_and_no_live_facts(env):
                                      "a hora e o resumo criptográfico."},
         {"label": "Validação", "text": "Unidade, período, sinal e duplicados são verificados "
                                        "antes de qualquer valor ser aceite."},
-        {"label": "Verificação independente", "text": "Uma amostra aleatória é comparada com "
-                                                      "outra via da mesma instituição, exigindo "
-                                                      "100% de coincidência."},
+        {"label": "Verificação independente", "text": "Uma amostra aleatória de valores de "
+                                                      "cada conjunto é comparada com outra via "
+                                                      "da mesma instituição, exigindo 100% de "
+                                                      "coincidência na amostra. Não é uma "
+                                                      "comparação de todos os valores."},
     ]
     assert verification["action"] == {"label": "Ler a metodologia completa",
                                       "href": "/metodologia"}
@@ -370,7 +374,8 @@ def test_home_preview_renders_the_complete_home_with_live_facts(env):
             "Dados oficiais · proveniência verificada",
             "Estatísticas oficiais, com a proveniência à vista.",
             "2 séries de 1 instituições.",
-            "Última recolha verificada: 13/11/2026, 00:00 UTC",
+            "Recolha mais recente entre as instituições publicadas: 13/11/2026, 00:00 UTC. "
+            "Cada instituição mantém a sua própria data; não houve atualização simultânea.",
             "Números em destaque", "Inflação (IHPC)",
             "Temas", "Todo o catálogo, por assunto.",
             "A cadeia de verificação", "Recolha.", "Validação.",
@@ -430,7 +435,8 @@ def test_the_seed_fits_the_full_twelve_card_current_homepage(tmp_path):
         html = client.get("/").text
     assert html.count('<div class="cards">') == 1
     assert "12 séries de 3 instituições." in html
-    assert "Última recolha verificada: 13/11/2026, 00:00 UTC" in html
+    assert ("Recolha mais recente entre as instituições publicadas: 13/11/2026, 00:00 UTC. "
+            "Cada instituição mantém a sua própria data; não houve atualização simultânea.") in html
     for item in pt.CURATED_HOME:
         assert f">{item['label']}</a></p>" in html
     assert "Série e proveniência" not in html

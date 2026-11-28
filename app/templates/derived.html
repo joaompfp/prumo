@@ -13,6 +13,7 @@
   <p class="eyebrow"><span class="badge">Calculado pelo Prumo</span></p>
   <h1>{{ page.title }}</h1>
   <p class="meta">Calculada a partir de <a href="{{ base }}/series/{{ page.base_id }}">{{ page.base_title }}</a> · unidade: {{ page.unit_text }}</p>
+  <p class="note">Valor calculado pelo Prumo, não publicado pelo editor. A apresentação usa até quatro algarismos significativos; «Valor original» mantém o token exato e os valores de entrada completos.</p>
 </header>
 
 <section class="chart-section notebook-chart" aria-labelledby="grafico">
@@ -25,7 +26,7 @@
   </div>
   <figure class="chart-figure chart-figure-interactive">
     {% macro source_metadata() %}
-    <p class="chart-source-note">{{ page.title }}. Calculado pelo Prumo a partir de <a href="{{ base }}/series/{{ page.base_id }}">{{ page.base_title }}</a>. Unidade: {{ page.unit_text }}.</p>
+    <p class="chart-source-note">{{ page.title }}. Calculado pelo Prumo a partir de <a href="{{ base }}/series/{{ page.base_id }}">{{ page.base_title }}</a>. Unidade: {{ page.unit_text }}</p>
     {% endmacro %}
     {% if page.chart_payload %}{% call chart_shell(page, "derived") %}{{ source_metadata() }}{% endcall %}{% else %}{{ chart_svg(page.chart) }}{% call chart_meta() %}{{ source_metadata() }}{% endcall %}{% endif %}
   </figure>

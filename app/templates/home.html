@@ -5,9 +5,9 @@
 <section class="hero">
   <p class="eyebrow">Dados oficiais · proveniência verificada</p>
   <h1>Estatísticas oficiais, com a proveniência à vista.</h1>
-  <p class="lede">{{ format_count(page.series_count) }} séries de {{ page.source_count }} instituições. Cada valor liga à publicação original, à data em que foi recolhido e à verificação independente que o acompanhou.</p>
+  <p class="lede">{{ format_count(page.series_count) }} séries de {{ page.source_count }} instituições. Os valores publicados aparecem arredondados na apresentação; os valores calculados pelo Prumo estão assinalados. A verificação independente compara uma amostra de cada conjunto, não cada valor.</p>
   <p class="hero-actions"><a class="{{ btn_class('primary') }}" href="{{ base }}/temas/economy">Explorar os dados</a> <a class="{{ btn_class('outline-secondary') }}" href="{{ base }}/metodologia">Como verificamos</a></p>
-  <p class="freshness"><span class="dot" aria-hidden="true"></span>Última recolha verificada: {{ page.last_update_text }}</p>
+  <p class="freshness"><span class="dot" aria-hidden="true"></span>{{ page.freshness_text }}</p>
 </section>
 
 <section aria-labelledby="destaques">
@@ -45,7 +45,7 @@
   <ol class="steps">
     <li><strong>Recolha.</strong> O ficheiro original é guardado intacto, com o endereço, a hora e o resumo criptográfico.</li>
     <li><strong>Validação.</strong> Unidade, período, sinal e duplicados são verificados antes de qualquer valor ser aceite.</li>
-    <li><strong>Verificação independente.</strong> Uma amostra aleatória é comparada com outra via da mesma instituição, exigindo 100% de coincidência.</li>
+    <li><strong>Verificação independente.</strong> Uma amostra aleatória de valores de cada conjunto é comparada com outra via da mesma instituição, exigindo 100% de coincidência na amostra. Não é uma comparação de todos os valores.</li>
   </ol>
   <p><a href="{{ base }}/metodologia">Ler a metodologia completa</a></p>
 </section>

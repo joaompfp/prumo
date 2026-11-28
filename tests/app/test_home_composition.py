@@ -107,7 +107,7 @@ def test_empty_composition_renders_the_code_list(site_path):
     with TestClient(create_app(str(site_path))) as c:
         html = c.get("/").text
     assert "Inflação (IHPC)" in html and "Desemprego" in html
-    assert "Portugal. Valores publicados tal como a fonte os publica." in html
+    assert "Portugal. Valores publicados pelas instituições, arredondados na apresentação; os valores calculados estão assinalados." in html
 
 
 def test_footer_admin_link_is_absolute_on_both_public_hosts(client):
@@ -163,7 +163,7 @@ def test_note_switches_when_a_card_is_not_portuguese(site_path):
     with TestClient(create_app(str(site_path))) as c:
         html = c.get("/").text
     assert "Crescimento do PIB - Estados Unidos" in html
-    assert "Cada número indica a instituição e a data da recolha." in html
+    assert "Cada número indica a instituição e a data da recolha original; os valores calculados estão assinalados." in html
     assert "Portugal. Valores publicados" not in html
 
 

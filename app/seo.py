@@ -49,6 +49,11 @@ def _description(text: str, limit: int = DESCRIPTION_LIMIT) -> str:
     return cut + "..."
 
 
+def _sentence(text: str) -> str:
+    """A fragment that already carries its own final punctuation is not terminated twice."""
+    return text if text.endswith(".") else text + "."
+
+
 def _article(title: str, description: str, path: str) -> PageMeta:
     return PageMeta(f"{title} - Prumo", _description(description), canonical_url(path),
                     INDEX, "article")
@@ -57,14 +62,15 @@ def _article(title: str, description: str, path: str) -> PageMeta:
 def series_meta(page) -> PageMeta:
     series = page.series
     description = (f"{series.title}. {series.geography_text}, {series.frequency_text}. "
-                   f"Unidade: {series.unit_text}. Fonte: {series.source_title}. "
+                   f"Unidade: {_sentence(series.unit_text)} Fonte: {series.source_title}. "
                    f"Último valor em {series.latest.period_text}.")
     return _article(series.title, description, f"/series/{series.id}")
 
 
 def derived_meta(page) -> PageMeta:
     description = (f"Série calculada pelo Prumo a partir de {page.base_title}. "
-                   f"Unidade: {page.unit_text}. Último valor em {page.latest.period_text}.")
+                   f"Unidade: {_sentence(page.unit_text)} "
+                   f"Último valor em {page.latest.period_text}.")
     return _article(page.title, description, f"/calculadas/{page.key}")
 
 

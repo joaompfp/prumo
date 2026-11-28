@@ -32,7 +32,7 @@ EXPECTED_LEGACY_CARD = (
     '      <p class="card-tags"></p>\n'
     '      <p class="calc-line"></p>\n'
     '      <div class="card-spark"><svg class="spark" aria-hidden="true"></svg></div>\n'
-    '      <p class="card-source">INE - Instituto Nacional de Estatística · recolhido a '
+    '      <p class="card-source">INE - Instituto Nacional de Estatística · recolha original: '
     '03/11/2026, 09:00 UTC</p>\n'
     '      <a class="btn btn-link card-link" href="/series/ine.hicp_yoy.PT">Série e proveniência</a>\n'
     '    </article>'

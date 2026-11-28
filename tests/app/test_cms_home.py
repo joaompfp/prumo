@@ -97,15 +97,17 @@ def test_prepare_imports_the_complete_effective_home_as_typed_sections(cms, site
     hero = draft.blocks[0]
     assert hero.eyebrow == "Dados oficiais · proveniência verificada"
     assert hero.title == "Estatísticas oficiais, com a proveniência à vista."
-    assert hero.note == ("Cada valor liga à publicação original, à data em que foi recolhido "
-                         "e à verificação independente que o acompanhou.")
+    assert hero.note == ("Os valores publicados aparecem arredondados na apresentação; os "
+                         "valores calculados pelo Prumo estão assinalados. A verificação "
+                         "independente compara uma amostra de cada conjunto, não cada valor.")
     assert hero.counts is True and hero.freshness is True
     assert [(action.label, action.href) for action in hero.actions] == [
         ("Explorar os dados", "/temas/economy"), ("Como verificamos", "/metodologia")]
 
     heading = draft.blocks[1]
     assert heading.title == "Números em destaque"
-    assert heading.note == "Portugal. Valores publicados tal como a fonte os publica."
+    assert heading.note == ("Portugal. Valores publicados pelas instituições, arredondados na "
+                            "apresentação; os valores calculados estão assinalados.")
 
     cards = [(block.series_id, block.derived_key, block.label) for block in draft.blocks
              if block.type == "card"]
@@ -378,12 +380,15 @@ def test_prepared_and_published_home_renders_every_current_section(cms, site_pat
             "Dados oficiais · proveniência verificada",
             "Estatísticas oficiais, com a proveniência à vista.",
             "3 séries de 2 instituições.",
-            "Cada valor liga à publicação original, à data em que foi recolhido e à "
-            "verificação independente que o acompanhou.",
-            "Última recolha verificada: 03/11/2026, 09:00 UTC",
+            "Os valores publicados aparecem arredondados na apresentação; os valores "
+            "calculados pelo Prumo estão assinalados. A verificação independente compara uma "
+            "amostra de cada conjunto, não cada valor.",
+            "Recolha mais recente entre as instituições publicadas: 03/11/2026, 09:00 UTC. "
+            "Cada instituição mantém a sua própria data; não houve atualização simultânea.",
             "Explorar os dados", "Como verificamos",
             "Números em destaque",
-            "Portugal. Valores publicados tal como a fonte os publica.",
+            "Portugal. Valores publicados pelas instituições, arredondados na apresentação; os "
+            "valores calculados estão assinalados.",
             "Temas", "Todo o catálogo, por assunto.",
             "A cadeia de verificação",
             "Recolha.", "Validação.", "Verificação independente.",
@@ -422,7 +427,7 @@ def test_live_home_facts_change_with_the_database_and_are_not_in_the_body(cms, s
     published = _publish_prepared(cms)
     first = _home(site_path)
     assert "3 séries de 2 instituições." in first.text
-    assert "Última recolha verificada: 03/11/2026, 09:00 UTC" in first.text
+    assert "Recolha mais recente entre as instituições publicadas: 03/11/2026, 09:00 UTC" in first.text
 
     db = open_db(site_path)
     try:

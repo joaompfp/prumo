@@ -60,8 +60,9 @@ HOME_SLUG = cms_reads.HOME_SLUG
 # seed stores booleans and the renderer resolves them from the database on every request.
 HOME_HERO_EYEBROW = "Dados oficiais · proveniência verificada"
 HOME_HERO_TITLE = "Estatísticas oficiais, com a proveniência à vista."
-HOME_HERO_NOTE = ("Cada valor liga à publicação original, à data em que foi recolhido "
-                  "e à verificação independente que o acompanhou.")
+HOME_HERO_NOTE = ("Os valores publicados aparecem arredondados na apresentação; os valores "
+                  "calculados pelo Prumo estão assinalados. A verificação independente "
+                  "compara uma amostra de cada conjunto, não cada valor.")
 HOME_HERO_ACTIONS = (("Explorar os dados", "/temas/economy"),
                      ("Como verificamos", "/metodologia"))
 HOME_THEMES_TITLE = "Temas"
@@ -72,8 +73,10 @@ HOME_VERIFICATION_STEPS = (
                 "criptográfico."),
     ("Validação", "Unidade, período, sinal e duplicados são verificados antes de qualquer "
                   "valor ser aceite."),
-    ("Verificação independente", "Uma amostra aleatória é comparada com outra via da mesma "
-                                 "instituição, exigindo 100% de coincidência."),
+    ("Verificação independente", "Uma amostra aleatória de valores de cada conjunto é "
+                                 "comparada com outra via da mesma instituição, exigindo "
+                                 "100% de coincidência na amostra. Não é uma comparação de "
+                                 "todos os valores."),
 )
 HOME_VERIFICATION_ACTION = ("Ler a metodologia completa", "/metodologia")
 HOME_SOURCES_TITLE = "Instituições publicadas"

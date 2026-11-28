@@ -27,11 +27,13 @@ from ingest.db import Db
 from ingest.editorial_rules import MAX_SLOTS, SlotFacts, page_problems, slot_problem
 from presentation import (
     MissingText,
+    attribution_text,
     base_unit_text,
     calculated_attribution,
     card_scale_label,
     caveat_text,
     chart_ui,
+    collection_freshness_text,
     comparison_intro,
     comparison_pair,
     comparisons,
@@ -197,6 +199,11 @@ class ProvenanceView:
     value_display: str
     period_text: str
     fetched_text: str
+    confirmed_text: str
+    confirmed_iso: str
+    confirmation_later: bool
+    confirmation_known: bool
+    confirmation_shortcut: bool
     run_id: int
     run_state: str
     http_status: int | None
@@ -307,11 +314,25 @@ class SeriesDetail:
     table_note: str
 
 
-def provenance_view(p: dict, frequency: str, lang: str) -> ProvenanceView:
+def provenance_view(p: dict, frequency: str, lang: str, *,
+                    confirmed_at: str | None = None,
+                    confirmed_shortcut: bool = False) -> ProvenanceView:
+    """One receipt's reader view. `fetched_at` is the original collection; `confirmed_at` is a
+    later retrieval that confirmed the retained data is current. `confirmed_shortcut` marks the
+    identical-bytes/values re-fetch, which is never a new observation, verification or sample."""
+    period_text = format_period(p["period"], frequency)
+    title = series_title(lang, family_of(p["indicator_key"]), p["geography"])
+    fetched_text = format_datetime(p["fetched_at"])
+    confirmed_text = format_datetime(confirmed_at) if confirmed_at else ""
     return ProvenanceView(
         value_display=format_value(p["value_text"]),
-        period_text=format_period(p["period"], frequency),
-        fetched_text=format_datetime(p["fetched_at"]),
+        period_text=period_text,
+        fetched_text=fetched_text,
+        confirmed_text=confirmed_text,
+        confirmed_iso=confirmed_at or "",
+        confirmation_later=bool(confirmed_at and confirmed_text != fetched_text),
+        confirmation_known=bool(confirmed_at),
+        confirmation_shortcut=confirmed_shortcut,
         run_id=p["run_id"], run_state=p["run_state"], http_status=p["http_status"],
         sha256=p["sha256"], bytes_text=format_count(p["bytes"]) if p["bytes"] is not None else "",
         raw_url=p["raw_url"],
@@ -322,8 +343,10 @@ def provenance_view(p: dict, frequency: str, lang: str) -> ProvenanceView:
         verifier_channel=p["verifier_channel"] or "",
         sampled=bool(p["sampled"]),
         native_code=p["native_code"], series_url=p["series_url"],
-        licence=source_text(p["licence"]), licence_url=p["licence_url"],
-        attribution=source_text(p["attribution"]))
+        licence=source_text(p["licence"], lang), licence_url=p["licence_url"],
+        attribution=attribution_text(lang, p["attribution"], title=title,
+                                     period_text=period_text,
+                                     native_code=p["native_code"]))
 
 
 ChartModel = TypeVar("ChartModel", LineChartModel, ComparisonModel)
@@ -399,7 +422,7 @@ def _revision_version(v: dict, lang: str) -> VersionView:
 def _cross_check(c: dict, frequency: str, lang: str, family: str) -> CrossCheck:
     prepared = prepare_value(c["latest_value_text"])
     return CrossCheck(id=c["id"], source_title=source_title(lang, c["source"]),
-                      attribution=source_text(c["attribution"]),
+                      attribution=source_text(c["attribution"], lang),
                       value_display=prepared.display, raw_value=prepared.token,
                       exact_value=prepared.exact,
                       period_text=format_period(c["latest_period"], frequency),
@@ -454,6 +477,7 @@ def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None 
                       f"{format_count(len(shown))}." if len(shown) > len(table_rows)
                       else f"{format_count(len(shown))} períodos.")
     provenance = db.public_provenance(series_id)
+    confirmation = db.public_latest_confirmation(series_id) if provenance else None
     revised, unchanged = db.public_revisions(series_id)
     revisions = []
     for r in revised[:REVISION_CAP]:
@@ -477,8 +501,9 @@ def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None 
                           "status_flag": row["latest_status_flag"],
                           "fetched_at": row["latest_fetched_at"]}, frequency, lang)
     chart_points = tuple({"period": v["period"], "value_text": v["value_text"]} for v in shown)
+    title = _title(row, lang)
     series = SeriesView(
-        id=row["id"], title=_title(row, lang), family_title=family_title(lang, row["family"]),
+        id=row["id"], title=title, family_title=family_title(lang, row["family"]),
         geography=row["geography"], geography_text=geography_name(lang, row["geography"]),
         theme=row["theme"], theme_text=theme_text(lang, row["theme"]), frequency=frequency,
         frequency_text=frequency_text(lang, frequency), unit=row["unit"],
@@ -486,8 +511,11 @@ def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None 
         seasonal_text=seasonal_text(lang, row["seasonal_adjustment"])
         if row["seasonal_adjustment"] else "",
         base_year=row["base_year"], source=row["source"],
-        source_title=source_title(lang, row["source"]), attribution=source_text(row["attribution"]),
-        licence=source_text(row["licence"]), licence_url=row["licence_url"],
+        source_title=source_title(lang, row["source"]),
+        attribution=attribution_text(lang, row["attribution"], title=title,
+                                     period_text=latest.period_text,
+                                     native_code=row["native_code"]),
+        licence=source_text(row["licence"], lang), licence_url=row["licence_url"],
         native_code=row["native_code"], series_url=row["url"], latest=latest)
     prepared = prepare_line_chart(chart_points, frequency=frequency, title=series.title,
                                   unit=series.unit_text)
@@ -498,7 +526,10 @@ def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None 
         chart=prepared.chart,
         chart_payload=prepared.chart_payload,
         chart_range_label=prepared.chart_range_label, chart_hint=prepared.chart_hint,
-        provenance=provenance_view(provenance, frequency, lang) if provenance else None,
+        provenance=provenance_view(provenance, frequency, lang,
+                                   confirmed_at=confirmation.at if confirmation else None,
+                                   confirmed_shortcut=confirmation.shortcut
+                                   if confirmation else False) if provenance else None,
         revisions=tuple(revisions), revised_periods=len(revised), unchanged_periods=unchanged,
         derived=tuple(derived), cross_checks=cross,
         window=window if window in ("10", "25") else "max",
@@ -580,6 +611,11 @@ def derived_page(db: Db, key: str, lang: str = "pt") -> DerivedDetail | None:
                 exact_value=prepared.exact if prepared else ""))
         inputs = tuple(input_views)
     title = derived_title(lang, key)
+    source_inputs = newest["inputs"] if newest else []
+    source_period = (_period_span([i["period"] for i in source_inputs], frequency)
+                     if newest else "")
+    source = base["attribution"] if base is not None else (newest["attribution"] if newest else "")
+    source_code = base["native_code"] if base is not None else None
     chart_points = tuple({"period": v["period"], "value_text": v["value_text"]} for v in values)
     prepared = prepare_line_chart(chart_points, frequency=frequency, title=title,
                                   display_unit=derived_unit_text(lang, d["unit"], base_family),
@@ -600,9 +636,11 @@ def derived_page(db: Db, key: str, lang: str = "pt") -> DerivedDetail | None:
         base_title=series_title(lang, base_family, d["base_geography"]),
         inputs=inputs,
         computed_text=format_datetime(newest["computed_at"]) if newest else "",
-        licence=source_text(newest["licence"]) if newest else "",
+        licence=source_text(newest["licence"], lang) if newest else "",
         licence_url=newest["licence_url"] if newest else "",
-        attribution=calculated_attribution(lang, newest["attribution"]) if newest else "",
+        attribution=calculated_attribution(lang, source, title=base_title,
+                                           period_text=source_period,
+                                           native_code=source_code) if newest else "",
         served_count=d["served_count"])
 
 
@@ -642,6 +680,7 @@ class HomePage:
     source_count: int
     last_update_text: str
     last_update_iso: str
+    freshness_text: str
     cards: tuple[Card, ...]
     themes: tuple[ThemeCard, ...]
     sources: tuple[str, ...]
@@ -840,9 +879,11 @@ def home(db: Db, lang: str = "pt") -> HomePage:
     # cached catalogue, and looking it up there raised KeyError inside the read.
     all_pt = all(by_id[c.series_id]["geography"] in PT_GEOS for c in cards)
     text = page_text(lang, "inicio")
+    last_update = format_datetime(counts["last_fetched_at"])
     return HomePage(series_count=counts["series"], source_count=counts["sources"],
-                    last_update_text=format_datetime(counts["last_fetched_at"]),
+                    last_update_text=last_update,
                     last_update_iso=counts["last_fetched_at"] or "",
+                    freshness_text=collection_freshness_text(lang, last_update),
                     cards=cards, themes=themes, sources=published,
                     section_title=text["section_title"],
                     note=text["note_all_pt"] if all_pt else text["note_mixed"],
@@ -1285,8 +1326,8 @@ def sources_page(db: Db, lang: str = "pt") -> SourcesPage:
     published, withheld = [], []
     for s in db.public_sources():
         view = SourceView(name=s["name"], title=source_title(lang, s["name"]),
-                          licence=source_text(s["licence"]), licence_url=s["licence_url"],
-                          attribution=source_text(s["attribution"]), series=s["series"],
+                          licence=source_text(s["licence"], lang), licence_url=s["licence_url"],
+                          attribution=source_text(s["attribution"], lang), series=s["series"],
                           last_fetched_text=format_datetime(s["last_fetched_at"]),
                           published=s["redistribution_ok"],
                           note=withheld_note(lang, s["name"]) if not s["redistribution_ok"] else "")
@@ -1315,6 +1356,8 @@ def series_csv(db: Db, series_id: str) -> CsvExport | None:
     values = db.public_series_values(series_id)
     if not values:
         return None
+    title = series_title('pt', family_of(row['indicator_key']), row['geography'])
+    period_text = _period_span([v["period"] for v in values], row["frequency"])
     return CsvExport(
         filename=f"{series_id}.csv",
         header=("periodo", "valor", "estado", "recolhido_em"),
@@ -1322,10 +1365,11 @@ def series_csv(db: Db, series_id: str) -> CsvExport | None:
                     flag_text("pt", v["status_flag"]) if v["status_flag"] else "",
                     v["fetched_at"])
                    for v in values),
-        footer=(f"Série: {series_title('pt', family_of(row['indicator_key']), row['geography'])}",
+        footer=(f"Série: {title}",
                 f"Unidade: {base_unit_text('pt', row['unit'])}",
-                source_text(row["attribution"]),
-                f"Licença: {source_text(row['licence'])} - {row['licence_url']}",
+                attribution_text("pt", row["attribution"], title=title,
+                                 period_text=period_text, native_code=row["native_code"]),
+                f"Licença: {source_text(row['licence'], 'pt')} - {row['licence_url']}",
                 f"Exportado a {_export_stamp()}"))
 
 
@@ -1340,12 +1384,19 @@ def derived_csv(db: Db, key: str) -> CsvExport | None:
     _, rows = db.served_derived_rows(key, 1)
     newest = rows[0] if rows else None
     base_title = series_title("pt", family_of(d["base_indicator_key"]), d["base_geography"])
+    base = db.public_series(d["base_series_id"])
+    source_period = (_period_span([i["period"] for i in newest["inputs"]],
+                                  base["frequency"] if base else "M") if newest else "")
+    attribution = (calculated_attribution("pt", newest["attribution"], title=base_title,
+                                          period_text=source_period,
+                                          native_code=base["native_code"] if base else "")
+                   if newest else "")
     footer = tuple(line for line in (
         f"Série calculada: {derived_title('pt', key)}",
         f"Base: {base_title}",
         describe_formula("pt", d["formula"], d["params"], base_title),
-        f"{calculated_attribution('pt', newest['attribution'])}" if newest else "",
-        f"Licença: {source_text(newest['licence'])} - {newest['licence_url']}" if newest else "",
+        attribution,
+        f"Licença: {source_text(newest['licence'], 'pt')} - {newest['licence_url']}" if newest else "",
         f"Exportado a {_export_stamp()}") if line)
     return CsvExport(
         filename=f"{key}.csv",
@@ -1418,6 +1469,16 @@ def _common(n: int) -> str:
     return "1 período comum" if n == 1 else f"{format_count(n)} períodos comuns"
 
 
+def _period_span(periods: list[str], frequency: str) -> str:
+    """The reader text for one period or the first-to-last range actually used."""
+    if not periods:
+        return ""
+    first, last = min(periods), max(periods)
+    if first == last:
+        return format_period(first, frequency)
+    return f"{format_period(first, frequency)} a {format_period(last, frequency)}"
+
+
 def align_periods(a_values: list[dict],
                   b_values: list[dict]) -> tuple[tuple[dict, ...], int, int, int]:
     """The periods both series publish with a numeric value on both sides, oldest first.
@@ -1442,13 +1503,17 @@ def _comparison_side(db: Db, row: dict, token: str, period: str, frequency: str,
                      lang: str) -> ComparisonSeries:
     # The provenance of the value this page shows, not of the series' newest one.
     provenance = db.public_provenance_at(row["id"], period)
+    title = _title(row, lang)
     return ComparisonSeries(
-        id=row["id"], title=_title(row, lang), source_title=source_title(lang, row["source"]),
-        attribution=source_text(row["attribution"]), unit_text=base_unit_text(lang, row["unit"]),
+        id=row["id"], title=title, source_title=source_title(lang, row["source"]),
+        attribution=attribution_text(lang, row["attribution"], title=title,
+                                     period_text=format_period(period, frequency),
+                                     native_code=row["native_code"]),
+        unit_text=base_unit_text(lang, row["unit"]),
         frequency=frequency, frequency_text=frequency_text(lang, frequency),
         latest_display=format_value(token),
         latest_period_text=format_period(period, frequency),
-        licence=source_text(row["licence"]),
+        licence=source_text(row["licence"], lang),
         provenance=provenance_view(provenance, frequency, lang) if provenance else None)
 
 

@@ -329,7 +329,7 @@ def test_home_counts_cards_and_published_sources(client):
     assert "Inflação (IHPC)" in text and "Desemprego" in text
     assert "INE - Instituto Nacional de Estatística" in text
     assert "Banco Mundial" in text
-    assert "Última recolha verificada" in text
+    assert "Recolha mais recente entre as instituições publicadas" in text
 
 
 def test_home_never_names_a_withheld_source(client):

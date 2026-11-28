@@ -22,7 +22,7 @@
 <section class="country-summary" aria-labelledby="resumo">
   <div class="section-head">
     <h2 id="resumo">Último período comum</h2>
-    <p class="section-note">{{ page.latest_period_text }}. Os valores são os publicados; a apresentação usa até quatro algarismos significativos.</p>
+    <p class="section-note">{{ page.latest_period_text }}. Os valores são os publicados; a apresentação arredonda para até quatro algarismos significativos.</p>
   </div>
   <ul class="country-summary-list">
     {% for side in page.countries %}
@@ -48,7 +48,7 @@
     <summary>Ver tabela completa de valores</summary>
     <div class="country-table-scroll" role="region" aria-label="Tabela completa de valores por país" tabindex="0">
       <table class="data-table country-table">
-        <caption class="table-caption">Valores em {{ page.unit_text }}. Todas as linhas correspondem a períodos desenhados no gráfico.</caption>
+        <caption class="table-caption">Valores em {{ page.unit_text }}; todas as linhas correspondem a períodos desenhados no gráfico.</caption>
         <thead>
           <tr>
             <th scope="col">Período</th>
@@ -81,7 +81,7 @@
       <dt>Atribuição</dt><dd>{{ side.attribution }}</dd>
       <dt>Último período comum</dt><dd>{{ side.latest_period_text }}: {{ side.latest_display }} {{ side.unit_text }}{% if side.status_text %} · {{ side.status_text }}{% endif %}</dd>
       {% if side.provenance %}
-      <dt>Recolhido</dt><dd>{{ side.provenance.fetched_text }}</dd>
+      <dt>Recolha original</dt><dd>{{ side.provenance.fetched_text }}</dd>
       <dt>Execução</dt><dd>#{{ side.provenance.run_id }}</dd>
       <dt>Ficheiro arquivado</dt><dd>{% if side.provenance.sha256 %}<code title="{{ side.provenance.sha256 }}">{{ side.provenance.sha256[:12] }}…{{ side.provenance.sha256[-6:] }}</code>{% else %}-{% endif %}</dd>
       <dt>Verificação</dt>

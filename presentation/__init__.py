@@ -55,13 +55,55 @@ def search_aliases(lang: str, family: str) -> str:
     return _catalog(lang).SEARCH_ALIASES.get(family, "")
 
 
-def source_text(text: str) -> str:
+INE_ATTRIBUTION_PLACEHOLDER = (
+    "(identificação da informação estatística referida, período de referência da informação)")
+
+
+def _display_copy(text: str) -> str:
     """Apply display typography to stored source copy, never to values or evidence."""
     return text.replace(chr(0x2014), "-")
 
 
-def calculated_attribution(lang: str, attribution: str) -> str:
-    return f"{source_text(attribution)} - {_catalog(lang).ATTRIBUTION_SUFFIX}"
+def attribution_text(lang: str, text: str, *, title: str = "", period_text: str = "",
+                     native_code: str | None = None) -> str:
+    """Complete a known publisher attribution template only in the presentation layer.
+
+    INE stores an official acknowledgement template whose parenthetical names the information
+    and its reference period. A series page can supply both, plus the native indicator; a
+    source-wide list cannot, so it says where the details live. The stored string and every
+    receipt or licence remain untouched.
+    """
+    normalized = _display_copy(text)
+    if INE_ATTRIBUTION_PLACEHOLDER not in normalized:
+        return normalized
+    catalog = _catalog(lang)
+    if title and period_text:
+        template = (catalog.ATTRIBUTION_DETAIL if native_code
+                    else catalog.ATTRIBUTION_DETAIL_NO_CODE)
+        detail = template.format(title=title, period=period_text,
+                                 indicator=native_code or "")
+    else:
+        detail = catalog.ATTRIBUTION_DETAIL_MISSING
+    return normalized.replace(INE_ATTRIBUTION_PLACEHOLDER, f"({detail})")
+
+
+def source_text(text: str, lang: str = "pt") -> str:
+    """Display a stored source string without leaving the INE placeholder unresolved."""
+    return attribution_text(lang, text)
+
+
+def calculated_attribution(lang: str, attribution: str, *, title: str = "",
+                           period_text: str = "", native_code: str | None = None) -> str:
+    base = attribution_text(lang, attribution, title=title, period_text=period_text,
+                            native_code=native_code)
+    return f"{base} - {_catalog(lang).ATTRIBUTION_SUFFIX}"
+
+
+def collection_freshness_text(lang: str, when: str) -> str:
+    """The aggregate homepage date: the newest collection, not a simultaneous update."""
+    table = _catalog(lang).HOME_FRESHNESS
+    key = "newest" if when else "none"
+    return _lookup(table, "home freshness", lang, key).format(when=when)
 
 
 # --- base-series catalogue (project 4) -------------------------------------------------------

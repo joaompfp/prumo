@@ -56,7 +56,7 @@
   <details class="table-details">
     <summary>Ver tabela de valores</summary>
     <table class="data-table">
-      <thead><tr><th scope="col">Período</th><th scope="col" class="num">Valor</th><th scope="col">Estado</th><th scope="col">Recolhido</th></tr></thead>
+      <thead><tr><th scope="col">Período</th><th scope="col" class="num">Valor</th><th scope="col">Estado</th><th scope="col">Recolha original</th></tr></thead>
       <tbody>
         {% for v in page.values %}
         <tr><td>{{ v.period_text }}</td><td class="num">{{ v.value_display }}{{ original_value(v.value_text, v.value_display, v.value_exact) }}</td><td>{{ v.status_text or "-" }}</td><td>{{ v.fetched_text }}</td></tr>
@@ -79,7 +79,17 @@
     <dt>Atribuição</dt><dd>{{ page.series.attribution }}</dd>
     <dt>Série original</dt><dd>{% if page.series.native_code %}<code>{{ page.series.native_code }}</code>{% else %}-{% endif %}{% if page.series.series_url and page.series.series_url.startswith('https://') %} · <a href="{{ page.series.series_url }}" rel="noopener noreferrer">página do editor</a>{% endif %}</dd>
     {% if page.provenance %}
-    <dt>Recolhido</dt><dd>{{ page.provenance.fetched_text }}</dd>
+    <dt>Recolha original</dt><dd>{{ page.provenance.fetched_text }}</dd>
+    <dt>Última confirmação de atualidade</dt>
+    <dd>
+      {% if page.provenance.confirmation_later %}
+      {{ page.provenance.confirmed_text }} {% if page.provenance.confirmation_shortcut %}<span class="note">Recolha posterior com os mesmos valores ou os mesmos bytes; não é uma nova observação, não altera a recolha original e não acrescenta verificação nem amostra.</span>{% else %}<span class="note">Recolha posterior que escreveu observações; a recolha original e a verificação desta página continuam a ser as indicadas acima.</span>{% endif %}
+      {% elif page.provenance.confirmation_known %}
+      {{ page.provenance.confirmed_text }} <span class="note">É a própria recolha original; não há uma recolha posterior registada.</span>
+      {% else %}
+      <span class="note">Sem confirmação de atualidade registada por recolha do editor.</span>
+      {% endif %}
+    </dd>
     <dt>Execução</dt><dd>#{{ page.provenance.run_id }}</dd>
     <dt>Ficheiro arquivado</dt><dd>{% if page.provenance.sha256 %}<code title="{{ page.provenance.sha256 }}">{{ page.provenance.sha256[:12] }}…{{ page.provenance.sha256[-6:] }}</code>{% else %}-{% endif %}{% if page.provenance.bytes_text %} · {{ page.provenance.bytes_text }} bytes{% endif %}{% if page.provenance.http_status %} · HTTP {{ page.provenance.http_status }}{% endif %}</dd>
     <dt>Verificação</dt>
@@ -102,7 +112,7 @@
   </div>
   {% if page.revisions %}
   <table class="data-table revisions">
-    <thead><tr><th scope="col">Período</th><th scope="col" class="num">Versão</th><th scope="col">Recolhido</th><th scope="col">Situação</th></tr></thead>
+    <thead><tr><th scope="col">Período</th><th scope="col" class="num">Versão</th><th scope="col">Recolha original</th><th scope="col">Situação</th></tr></thead>
     <tbody>
       {% for rev in page.revisions %}
       {% for v in rev.versions %}
@@ -147,7 +157,7 @@
     <p class="section-note">Outra publicação do mesmo indicador. Serve para confirmar o valor principal e nunca o substitui.</p>
   </div>
   <table class="data-table">
-    <thead><tr><th scope="col">Fonte</th><th scope="col" class="num">Último valor</th><th scope="col">Período</th><th scope="col">Recolhido</th></tr></thead>
+    <thead><tr><th scope="col">Fonte</th><th scope="col" class="num">Último valor</th><th scope="col">Período</th><th scope="col">Recolha original</th></tr></thead>
     <tbody>
       {% for c in page.cross_checks %}
       <tr><td>{{ c.source_title }}</td><td class="num">{{ c.value_display }} <span class="unit">{{ c.unit_text }}</span>{{ original_value(c.raw_value, c.value_display, c.exact_value) }}</td><td>{{ c.period_text }}</td><td>{{ c.fetched_text }}</td></tr>

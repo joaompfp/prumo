@@ -27,6 +27,21 @@ CAVEATS = {
 
 ATTRIBUTION_SUFFIX = "Calculado pelo Prumo"
 
+# INE's acknowledgement wording is stored verbatim in the registry. The parenthetical is a
+# template: the public presentation completes it with the actual series, reference period and
+# native indicator. The stored attribution, receipts and licence text are never rewritten.
+ATTRIBUTION_DETAIL = "{title}; período de referência: {period}; indicador: {indicator}"
+ATTRIBUTION_DETAIL_NO_CODE = "{title}; período de referência: {period}"
+ATTRIBUTION_DETAIL_MISSING = "identificação e período de referência indicados em cada série"
+
+# One date shown for all published institutions is the newest collection among them, never a
+# claim that every institution was updated at that moment.
+HOME_FRESHNESS = {
+    "newest": ("Recolha mais recente entre as instituições publicadas: {when}. "
+               "Cada instituição mantém a sua própria data; não houve atualização simultânea."),
+    "none": "Sem recolhas verificadas registadas.",
+}
+
 TITLES = {
     "derived.ipi_seasonal_cae_TOT.PT.yoy_change_pct": (
         'Índice de produção industrial, total - variação homóloga (%)'
@@ -395,8 +410,10 @@ PAGES: dict[str, dict[str, str]] = {
     "inicio": {
         "title": "Início",
         "section_title": "Números em destaque",
-        "note_all_pt": "Portugal. Valores publicados tal como a fonte os publica.",
-        "note_mixed": "Cada número indica a instituição e a data da recolha.",
+        "note_all_pt": ("Portugal. Valores publicados pelas instituições, arredondados na "
+                        "apresentação; os valores calculados estão assinalados."),
+        "note_mixed": ("Cada número indica a instituição e a data da recolha original; os valores "
+                       "calculados estão assinalados."),
     },
 }
 
@@ -418,7 +435,8 @@ COMPARISONS_INTRO = (
 # instructions; these are the only words the enhancement adds to the page.
 CHART_UI: dict[str, str] = {
     "range": "Período no gráfico",
-    "hint": "Use as setas, Início e Fim para percorrer os períodos. Os valores são os publicados.",
+    "hint": ("Use as setas, Início e Fim para percorrer os períodos. A apresentação usa até "
+             "quatro algarismos significativos; os valores calculados estão assinalados."),
     "calculated": "Calculado pelo Prumo",
 }
 
@@ -428,9 +446,9 @@ COMPARISONS: dict[str, dict[str, str]] = {
         "series_b": "ine.unemployment_monthly.PT",
         "title": "Inflação e desemprego",
         "subtitle": "Os dois lados do ciclo, mês a mês, desde 1998.",
-        "mechanism": "Quando o desemprego desce, a inflação tende a subir. O gráfico mostra o "
-                     "movimento conjunto ao longo de quase três décadas; não estabelece uma "
-                     "relação de causa.",
+        "mechanism": "As duas séries são mensais e em percentagem, publicadas pelo INE. O gráfico "
+                     "mostra o movimento conjunto ao longo de quase três décadas; não estabelece "
+                     "uma relação de causa nem uma regra geral.",
         "scale": "one_axis",
         "caption_note": "As duas séries são mensais e em percentagem, publicadas pelo INE.",
     },
@@ -469,7 +487,8 @@ COMPARISONS: dict[str, dict[str, str]] = {
 COUNTRY_COMPARISONS_TITLE = "Comparações entre países"
 COUNTRY_COMPARISONS_INTRO = (
     "O mesmo indicador para Portugal, Espanha, França, Alemanha e Itália, numa única escala. "
-    "Três leituras com os valores tal como são publicados, sem escolha livre de séries."
+    "Três leituras com os valores publicados, arredondados na apresentação, sem escolha livre "
+    "de séries."
 )
 COUNTRY_COMPARISONS_COUNTRIES = ("PT", "ES", "FR", "DE", "IT")
 

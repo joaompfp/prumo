@@ -10,6 +10,6 @@
       <p class="card-tags">{% if card.status_text %}<span class="flag">{{ card.status_text }}</span>{% endif %}</p>
       <p class="calc-line">{% if card.derived_value_display %}{{ card.derived_label }}: {{ card.derived_value_display | replace('\u00a0', ' ') }} {{ card.derived_unit_text }} <span class="calc-period">{{ card.derived_period_text }}</span> <span class="badge calc-badge">Calculado</span>{% endif %}</p>
       <div class="card-spark">{{ spark(card.spark_points) }}</div>
-      <p class="card-source">{{ card.source_title }} · recolhido a {{ card.fetched_text }}</p>
+      <p class="card-source">{{ card.source_title }} · recolha original: {{ card.fetched_text }}</p>
       {% if card_remove_path|default('') or card_create_path|default('') %}<p class="card-actions">{% endif %}<a class="{{ btn_class('link', 'card-link') }}" href="{{ base }}{{ card.href }}">Série e proveniência</a>{% if card_remove_path|default('') %} <a class="{{ btn_class('link', 'card-remove') }}" href="{{ base }}{{ card_remove_path }}{% if card_notebook|default(none) %}#selecao{% endif %}">{{ notebook_copy.remove_label }}</a>{% endif %}{% if card_create_path|default('') %} <a class="{{ btn_class('link', 'card-create') }}" href="{{ base }}{{ card_create_path }}" aria-label="Criar caderno para {{ card.title }}">Criar caderno</a>{% endif %}{% if card_remove_path|default('') or card_create_path|default('') %}</p>{% endif %}
     </article>

@@ -259,7 +259,7 @@ _PT = NotebookCopy(
     canonical_label="Ligação limpa para guardar ou partilhar",
     canonical_note="A ligação limpa inclui a seleção e não inclui o termo de pesquisa.",
     detail_label="Série e proveniência",
-    fetched_prefix="recolhido a",
+    fetched_prefix="recolha original:",
     series_action="Criar caderno com esta série",
     comparison_action="Criar caderno com estas duas séries",
     share_hint="A ligação limpa guarda a seleção e as definições do gráfico, sem o termo de pesquisa.",
@@ -297,9 +297,12 @@ _PT = NotebookCopy(
     chart_window_max="Todo o histórico",
     chart_day_label="Dia UTC (apenas para séries de intervalos)",
     chart_submit="Atualizar gráfico",
-    chart_settings_note="O gráfico usa os valores publicados. Quando escolhe uma vista anual ou "
-                        "uma transformação, os valores calculados são assinalados e explicados. "
-                        "Não há interpolação nem valores inventados.",
+    chart_settings_note="O gráfico usa os valores publicados ou calculados que a página "
+                        "identifica. A apresentação usa até quatro algarismos significativos; o "
+                        "valor original completo fica em «Valor original» nas tabelas que o "
+                        "oferecem. Quando escolhe uma vista anual ou uma transformação, os "
+                        "valores calculados são assinalados e explicados. Não há interpolação "
+                        "nem valores inventados.",
     chart_off="O gráfico está desativado nesta ligação.",
     chart_activate="Ativar gráfico",
     chart_deactivate="Desativar gráfico",

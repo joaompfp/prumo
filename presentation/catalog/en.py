@@ -34,6 +34,15 @@ CAVEATS = {
 
 ATTRIBUTION_SUFFIX = "Calculated by Prumo"
 
+ATTRIBUTION_DETAIL = "{title}; reference period: {period}; indicator: {indicator}"
+ATTRIBUTION_DETAIL_NO_CODE = "{title}; reference period: {period}"
+ATTRIBUTION_DETAIL_MISSING = "identification and reference period in each series"
+HOME_FRESHNESS = {
+    "newest": ("Most recent collection among the published institutions: {when}. "
+               "Each institution keeps its own date; they were not updated at the same time."),
+    "none": "No verified collections recorded.",
+}
+
 _IPI = "Industrial production index"
 _YOY = "year-on-year change (%)"
 TITLES = {

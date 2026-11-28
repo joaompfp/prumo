@@ -48,6 +48,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from ingest.cadence import DEFAULT_INTERVAL, group_interval, next_eligible_at, series_interval
+from ingest.confirmations import latest, shortcut_confirmations
 from ingest.db import Db, SchedulerState
 from ingest.models import SeriesSpec
 from ingest.operations import LEGACY_DATASET_PREFIX, group_specs
@@ -76,8 +77,7 @@ def _parse_ts(ts: str | None) -> datetime | None:
 
 def _latest(*stamps: str | None) -> str | None:
     """The chronologically latest stamp (parsed, not compared as text); None if none."""
-    dated = [s for s in stamps if s is not None]
-    return max(dated, key=_parse_ts) if dated else None
+    return latest(*stamps)
 
 
 @dataclass(frozen=True)
@@ -207,40 +207,12 @@ class StatusReport:
 
 
 def _shortcut_confirmations(db: Db, runs) -> dict[str, str]:
-    """series id -> latest retrieval of a still-verified short-circuit run (identical bytes or
-    identical values) whose matched run (pipeline compares with the immediately previous run
-    of the dataset, or for values the base reached over verified short-circuits; either way
-    every run in between is verified) is still verified - followed through earlier short-circuits -
-    and holds observations of that series."""
-    receipts = {rid: (at, bool(wrote), bool(pinned))
-                for rid, _key, at, wrote, pinned in db.verified_run_receipts()}
-    previous: dict[int, int | None] = {}
-    last_in_key: dict[str, int] = {}
-    for run_id, _src, key, _state, _started, _finished, _origin in runs:  # id order
-        if key is not None:
-            previous[run_id] = last_in_key.get(key)
-            last_in_key[key] = run_id
+    """series id -> latest retrieval of a still-verified short-circuit run.
 
-    def base(run_id: int) -> int | None:
-        seen = set()
-        while run_id not in seen:
-            seen.add(run_id)
-            prev = previous.get(run_id)
-            if prev is None or prev not in receipts:
-                return None  # matched run no longer verified (withdrawn) or absent
-            if receipts[prev][1]:
-                return None if receipts[prev][2] else prev  # pinned-bundle confirms nothing
-            run_id = prev
-        return None
-
-    shortcuts = [(rid, at, base(rid)) for rid, (at, wrote, _pinned) in receipts.items()
-                 if not wrote and at is not None]
-    series_of = db.series_of_runs(sorted({b for _, _, b in shortcuts if b is not None}))
-    out: dict[str, str] = {}
-    for _rid, at, b in shortcuts:
-        for sid in series_of.get(b, ()) if b is not None else ():
-            out[sid] = _latest(out.get(sid), at)
-    return out
+    The chain rule lives in `ingest.confirmations.shortcut_confirmations`, shared with the
+    public provenance read; this wrapper only supplies the Db reads.
+    """
+    return shortcut_confirmations(db.verified_run_receipts(), runs, db.series_of_runs)
 
 
 def _scheduler_view(state: SchedulerState, group) -> SchedulerView:

@@ -27,6 +27,7 @@ from presentation import (
     calculated_attribution,
     caveat_text,
     chart_ui,
+    collection_freshness_text,
     derived_title,
     describe_formula,
     family_of,
@@ -731,7 +732,8 @@ def _action_view(action: documents.Action) -> ActionView:
     return ActionView(label=action.label, href=action.href)
 
 
-def _hero_view(block: documents.HeroBlock, facts: dict | None) -> HeroBlockView:
+def _hero_view(block: documents.HeroBlock, facts: dict | None,
+               lang: str) -> HeroBlockView:
     counts_text = ""
     if block.counts and facts is not None:
         counts_text = (f"{format_count(facts['series'])} séries de "
@@ -739,7 +741,7 @@ def _hero_view(block: documents.HeroBlock, facts: dict | None) -> HeroBlockView:
     freshness_text = ""
     if block.freshness and facts is not None:
         last = format_datetime(facts["last_fetched_at"])
-        freshness_text = f"Última recolha verificada: {last}" if last else ""
+        freshness_text = collection_freshness_text(lang, last)
     return HeroBlockView(
         type="hero", eyebrow=block.eyebrow, title=block.title,
         paragraphs=_paragraphs(block.note), counts_text=counts_text,
@@ -790,7 +792,7 @@ def _page_view(db: Db, slug: str, doc: documents.PageDocument, lang: str) -> Cms
             blocks.append(TextBlockView(type="text", paragraphs=_paragraphs(block.text)))
             continue
         if isinstance(block, documents.HeroBlock):
-            blocks.append(_hero_view(block, facts))
+            blocks.append(_hero_view(block, facts, lang))
             continue
         if isinstance(block, documents.HeadingBlock):
             blocks.append(HeadingBlockView(type="heading", title=block.title, note=block.note))

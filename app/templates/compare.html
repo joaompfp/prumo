@@ -61,7 +61,7 @@
       <dt>Atribuição</dt><dd>{{ side.attribution }}</dd>
       <dt>Último período comum</dt><dd>{{ side.latest_period_text }}: {{ side.latest_display }} {{ side.unit_text }}</dd>
       {% if side.provenance %}
-      <dt>Recolhido</dt><dd>{{ side.provenance.fetched_text }}</dd>
+      <dt>Recolha original</dt><dd>{{ side.provenance.fetched_text }}</dd>
       <dt>Execução</dt><dd>#{{ side.provenance.run_id }}</dd>
       <dt>Ficheiro arquivado</dt><dd>{% if side.provenance.sha256 %}<code title="{{ side.provenance.sha256 }}">{{ side.provenance.sha256[:12] }}…{{ side.provenance.sha256[-6:] }}</code>{% else %}-{% endif %}</dd>
       <dt>Verificação</dt>

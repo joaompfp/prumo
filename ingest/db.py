@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import NamedTuple, TypeVar
 
 from ingest import cms
+from ingest.confirmations import Confirmation, shortcut_confirmations
+from ingest.confirmations import latest as latest_confirmation
 from ingest.editorial_rules import MAX_SLOTS
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
@@ -548,12 +550,23 @@ class Db:
             "SELECT r.id, s.name, r.frequency, r.active FROM series r "
             "JOIN source s ON s.id = r.source_id ORDER BY r.id").fetchall()
 
-    def runs_overview(self) -> list[tuple[int, str, str | None, str, str, str | None, str]]:
-        """(id, source_name, dataset_key, state, started_at, finished_at, input_origin)."""
-        return self.conn.execute(
-            "SELECT r.id, s.name, r.dataset_key, r.state, r.started_at, r.finished_at, "
-            "r.input_origin "
-            "FROM dataset_run r JOIN source s ON s.id = r.source_id ORDER BY r.id").fetchall()
+    def runs_overview(self, dataset_keys: list[str] | None = None
+                      ) -> list[tuple[int, str, str | None, str, str, str | None, str]]:
+        """(id, source_name, dataset_key, state, started_at, finished_at, input_origin).
+
+        `dataset_keys` narrows the read to the runs that can confirm one series; omitting it
+        keeps the whole-database operator view.
+        """
+        sql = ("SELECT r.id, s.name, r.dataset_key, r.state, r.started_at, r.finished_at, "
+               "r.input_origin "
+               "FROM dataset_run r JOIN source s ON s.id = r.source_id")
+        params: list[str] = []
+        if dataset_keys is not None:
+            if not dataset_keys:
+                return []
+            sql += " WHERE r.dataset_key IN (" + ",".join("?" * len(dataset_keys)) + ")"
+            params.extend(dataset_keys)
+        return self.conn.execute(sql + " ORDER BY r.id", params).fetchall()
 
     def max_held_fetched_at(self, series_ids: list[str]) -> str | None:
         """Latest observation.fetched_at among HELD fetched rows of the given series: runs
@@ -592,29 +605,45 @@ class Db:
     _PINNED_RUNS = ("SELECT dataset_run_id FROM verification "
                     "WHERE passed = 1 AND verifier_channel = 'pinned-bundle'")
 
-    def verified_run_receipts(self) -> list[tuple[int, str | None, str | None, int, int]]:
+    def verified_run_receipts(self, dataset_keys: list[str] | None = None
+                              ) -> list[tuple[int, str | None, str | None, int, int]]:
         """(run_id, dataset_key, latest raw_fetch.fetched_at, wrote_observations 0/1,
         pinned_bundle 0/1) of every NON-legacy run currently in state 'verified', oldest
         first. A verified run that wrote no observations is a short-circuit for identical
         bytes or identical values (pipeline Ruling D); pinned_bundle marks a run whose passing
-        verification read the operator's bundle, not the publisher (not audit-grade)."""
-        return self.conn.execute(
-            "SELECT r.id, r.dataset_key, "
-            "(SELECT MAX(f.fetched_at) FROM raw_fetch f WHERE f.dataset_run_id = r.id), "
-            "r.id IN (SELECT dataset_run_id FROM observation), "
-            f"r.id IN ({self._PINNED_RUNS}) "
-            "FROM dataset_run r WHERE r.state = 'verified' AND r.input_origin <> 'legacy' "
-            "ORDER BY r.id").fetchall()
+        verification read the operator's bundle, not the publisher (not audit-grade).
 
-    def audit_grade_fetched_at(self) -> dict[str, str]:
+        `dataset_keys` narrows the read to the runs that can confirm one series.
+        """
+        sql = ("SELECT r.id, r.dataset_key, "
+               "(SELECT MAX(f.fetched_at) FROM raw_fetch f WHERE f.dataset_run_id = r.id), "
+               "r.id IN (SELECT dataset_run_id FROM observation), "
+               f"r.id IN ({self._PINNED_RUNS}) "
+               "FROM dataset_run r WHERE r.state = 'verified' AND r.input_origin <> 'legacy'")
+        params: list[str] = []
+        if dataset_keys is not None:
+            if not dataset_keys:
+                return []
+            sql += " AND r.dataset_key IN (" + ",".join("?" * len(dataset_keys)) + ")"
+            params.extend(dataset_keys)
+        return self.conn.execute(sql + " ORDER BY r.id", params).fetchall()
+
+    def audit_grade_fetched_at(self, series_id: str | None = None) -> dict[str, str]:
         """series_id -> latest observation fetched_at among fetched rows of 'verified' runs
         whose verification read the publisher (live channel): a run verified only against its
-        own pinned bundle (verifier_channel 'pinned-bundle') never confirms currency."""
-        return dict(self.conn.execute(
-            "SELECT o.series_id, MAX(o.fetched_at) FROM observation o "
-            "JOIN dataset_run r ON r.id = o.dataset_run_id "
-            "WHERE o.kind = 'fetched' AND r.state = 'verified' "
-            f"AND r.id NOT IN ({self._PINNED_RUNS}) GROUP BY o.series_id").fetchall())
+        own pinned bundle (verifier_channel 'pinned-bundle') never confirms currency.
+
+        `series_id` narrows the read to one series; omitting it keeps the operator view.
+        """
+        sql = ("SELECT o.series_id, MAX(o.fetched_at) FROM observation o "
+               "JOIN dataset_run r ON r.id = o.dataset_run_id "
+               "WHERE o.kind = 'fetched' AND r.state = 'verified' "
+               f"AND r.id NOT IN ({self._PINNED_RUNS})")
+        params: list[str] = []
+        if series_id is not None:
+            sql += " AND o.series_id = ?"
+            params.append(series_id)
+        return dict(self.conn.execute(sql + " GROUP BY o.series_id", params).fetchall())
 
     def series_of_runs(self, run_ids: list[int]) -> dict[int, set[str]]:
         """{run_id: distinct series ids with observations in that run} (one table scan)."""
@@ -1218,11 +1247,42 @@ class Db:
             "            AND o.kind = 'fetched' AND r.state = 'verified') GROUP BY s.source_id"
         ).fetchall())
         last = self.conn.execute(
-            "SELECT MAX(f.fetched_at) FROM raw_fetch f JOIN dataset_run r "
-            "ON r.id = f.dataset_run_id WHERE r.state = 'verified'").fetchone()[0]
+            "SELECT MAX(f.fetched_at) FROM raw_fetch f "
+            "JOIN dataset_run r ON r.id = f.dataset_run_id AND r.state = 'verified' "
+            "JOIN source p ON p.id = r.source_id AND p.redistribution_ok = 1").fetchone()[0]
         return {"series": sum(per_source.values()),
                 "sources": len(per_source),
                 "last_fetched_at": last}
+
+    def public_latest_confirmation(self, series_id: str) -> Confirmation | None:
+        """Latest publisher retrieval that confirms this series' retained values are current.
+
+        The contract is the authoritative one in `ingest.confirmations`: a verified retrieval
+        that wrote observations confirms its own data, and a later verified short-circuit for
+        identical bytes or values confirms the still-verified run it matched. A short-circuit
+        has no observations, verification or sample of its own. Withdrawn matches and runs
+        verified only against a pinned bundle confirm nothing. Only stored receipt times are
+        used, never a scheduler clock.
+        """
+        audit = self.audit_grade_fetched_at(series_id).get(series_id)
+        if audit is None:
+            return None
+        keys = [row[0] for row in self.conn.execute(
+            "SELECT DISTINCT r.dataset_key FROM observation o "
+            "JOIN dataset_run r ON r.id = o.dataset_run_id "
+            "WHERE o.series_id = ? AND o.kind = 'fetched' "
+            "AND r.input_origin <> 'legacy' AND r.dataset_key IS NOT NULL "
+            "AND r.dataset_key NOT LIKE 'legacy:%'",
+            (series_id,)).fetchall()]
+        if not keys:
+            return None
+        shortcut = shortcut_confirmations(self.verified_run_receipts(keys),
+                                          self.runs_overview(keys),
+                                          self.series_of_runs).get(series_id)
+        winner = latest_confirmation(audit, shortcut)
+        if shortcut is not None and winner == shortcut and shortcut != audit:
+            return Confirmation(shortcut, shortcut=True)
+        return Confirmation(audit, shortcut=False)
 
     def public_catalogue(self) -> list[dict]:
         """Every served primary series (metadata only, no value), ordered by series id.
@@ -1374,7 +1434,8 @@ class Db:
                 "run_finished_at", "run_state", "raw_url", "raw_fetched_at", "http_status",
                 "sha256", "bytes", "verification_id", "verification_created_at", "sample_size",
                 "verification_passed", "sample_procedure", "verifier_channel", "sampled",
-                "native_code", "series_url", "licence", "licence_url", "attribution")
+                "native_code", "series_url", "licence", "licence_url", "attribution",
+                "indicator_key", "geography")
         where = "o.series_id = ? AND o.kind = 'fetched'"
         params: list = [series_id]
         tail = " ORDER BY o.period DESC LIMIT 1"
@@ -1388,7 +1449,8 @@ class Db:
             "v.id, v.created_at, v.sample_size, v.passed, v.sample_procedure, v.verifier_channel, "
             "EXISTS (SELECT 1 FROM verification_item i WHERE i.verification_id = v.id "
             "        AND i.series_id = o.series_id AND i.period = o.period), "
-            "s.native_code, s.url, p.licence, p.licence_url, p.attribution "
+            "s.native_code, s.url, p.licence, p.licence_url, p.attribution, "
+            "s.indicator_key, s.geography "
             "FROM served_observation o JOIN dataset_run r ON r.id = o.dataset_run_id "
             "LEFT JOIN raw_fetch f ON f.id = o.raw_fetch_id "
             "LEFT JOIN verification v ON v.dataset_run_id = o.dataset_run_id "

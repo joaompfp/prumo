@@ -8,7 +8,7 @@
 
 <section aria-labelledby="oque">
   <h2 id="oque">O que é o Prumo</h2>
-  <p>O Prumo reúne estatísticas oficiais sobre a economia, a demografia e a energia de Portugal, da Europa e do mundo. A promessa é simples: cada número apresentado é um número que uma instituição publicou, ligado à publicação original, à data em que foi recolhido e à verificação que o acompanhou.</p>
+  <p>O Prumo reúne estatísticas oficiais sobre a economia, a demografia e a energia de Portugal, da Europa e do mundo. Os valores primários são os que uma instituição publicou, ligados à publicação original e à data da recolha. Na apresentação, esses valores são arredondados para até quatro algarismos significativos; o número original completo fica acessível em «Valor original» e nos CSV. Os valores calculados pelo Prumo estão sempre assinalados como tal. A verificação independente incide sobre uma amostra do conjunto de dados, não sobre cada valor.</p>
   <p>Não há estimativas próprias, interpolações, previsões nem comentário automático. Quando um valor é calculado pelo Prumo, está identificado como tal e pode ser refeito a partir dos valores publicados que o compõem.</p>
 </section>
 
@@ -30,8 +30,8 @@
 
 <section aria-labelledby="verificacao">
   <h2 id="verificacao">Verificação independente</h2>
-  <p>Passar a validação não chega. Depois de cada conjunto de dados ser recolhido, uma amostra aleatória de valores é comparada com o mesmo editor através de uma via diferente da usada na recolha - outra tabela, outro formato ou outro ponto de acesso -, sem partilhar o código que interpretou o ficheiro original. A comparação exige 100% de coincidência em valor, unidade, período e estado.</p>
-  <p>A amostra, a semente aleatória e a evidência usada em cada comparação ficam guardadas, para que a verificação possa ser repetida por outra pessoa. Se um valor não coincidir, o conjunto não é publicado e é recolhido e verificado de novo. Na página de cada série, a secção «Proveniência» diz a data da verificação, o tamanho da amostra e se aquele valor em concreto foi um dos comparados.</p>
+  <p>Passar a validação não chega. Depois de cada conjunto de dados ser recolhido, uma amostra aleatória de valores é comparada com o mesmo editor através de uma via diferente da usada na recolha - outra tabela, outro formato ou outro ponto de acesso -, sem partilhar o código que interpretou o ficheiro original. A comparação exige 100% de coincidência em valor, unidade, período e estado. A amostra é retirada do conjunto de dados inteiro, não é uma verificação de cada série e não prova que todos os valores tenham sido comparados individualmente.</p>
+  <p>A amostra, a semente aleatória e a evidência usada em cada comparação ficam guardadas, para que a verificação possa ser repetida por outra pessoa. Se um valor não coincidir, o conjunto não é publicado e é recolhido e verificado de novo. Na página de cada série, a secção «Proveniência» diz a data da verificação, o tamanho da amostra e se aquele valor em concreto foi um dos comparados; os restantes valores são cobertos pelo conjunto de onde a amostra foi retirada.</p>
 </section>
 
 <section aria-labelledby="revisoes">
@@ -86,7 +86,7 @@
   </details>
   <details>
     <summary>Com que frequência os dados são atualizados?</summary>
-    <p>Cada fonte é recolhida segundo o seu calendário de publicação. A data da última recolha aparece na página da série e em <a href="{{ base }}/fontes">Fontes e licenças</a>. Uma falha de recolha é visível: o valor anterior mantém-se com a data em que foi obtido.</p>
+    <p>Cada fonte é recolhida segundo o seu calendário de publicação. A data da recolha original e a última confirmação de atualidade aparecem na página da série e em <a href="{{ base }}/fontes">Fontes e licenças</a>. Uma confirmação posterior com os mesmos valores ou os mesmos bytes não é uma nova observação nem uma nova verificação por amostra. Uma falha de recolha é visível: o valor anterior mantém-se com a data em que foi obtido.</p>
   </details>
   <details>
     <summary>Posso reutilizar os dados?</summary>

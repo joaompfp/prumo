@@ -180,7 +180,7 @@ def test_notebook_shows_exact_values_sources_flags_and_svg(notebook_client):
     assert "outubro de 2026" in text
     assert "provisório" in text
     assert "INE - Instituto Nacional de Estatística" in text
-    assert "recolhido a 03/11/2026" in text
+    assert "recolha original: 03/11/2026" in text
     assert html.count('class="spark"') == 2
     # A drawable chart is the one notebook response allowed the local chart bundle. The payload
     # is still inert JSON and no reader value is stored anywhere in the browser.
