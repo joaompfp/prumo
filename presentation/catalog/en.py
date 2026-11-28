@@ -17,6 +17,14 @@ UNITS = {
     "index_2015_100": "index 2015=100",
 }
 
+# The base catalogue is deliberately not translated yet; these maps keep shared helpers
+# explicit about that refusal instead of raising an attribute error.
+UNIT_CONTEXTS: dict[tuple[str, str], str] = {}
+COUNT_SCALE_NOUNS: dict[str, str] = {}
+UNIT_SCALE_NOUNS: dict[str, str] = {}
+SCALE_PREFIXES: dict[int, tuple[str, str]] = {}
+DERIVED_UNIT_CONTEXTS: dict[tuple[str, str], str] = {}
+
 CAVEATS = {
     "sa_base": "Calculated by Prumo on the seasonally adjusted series; "
                "it is not the publisher's official rate.",

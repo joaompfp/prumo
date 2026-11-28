@@ -21,6 +21,8 @@ from app.formatting import (
     format_datetime,
     format_period,
     format_value,
+    prepare_value,
+    scaled_card_value,
 )
 from ingest.db import Db
 from ingest.editorial_rules import MAX_SLOTS, SlotFacts, page_problems, slot_problem
@@ -28,12 +30,14 @@ from presentation import (
     MissingText,
     base_unit_text,
     calculated_attribution,
+    card_scale_label,
     caveat_text,
     chart_ui,
     comparison_intro,
     comparison_pair,
     comparisons,
     derived_title,
+    derived_unit_text,
     describe_formula,
     family_of,
     family_title,
@@ -44,10 +48,12 @@ from presentation import (
     search_aliases,
     seasonal_text,
     series_title,
+    series_unit_text,
     source_text,
     source_title,
     theme_blurb,
     theme_text,
+    unit_scale_exponent,
     unit_text,
     withheld_note,
 )
@@ -170,18 +176,21 @@ class ValueView:
     fetched_at: str
     fetched_text: str
     raw_sha: str | None = None
+    value_exact: str = ""
 
 
 def _value_view(row: dict, frequency: str, lang: str) -> ValueView:
     status = row.get("status_flag")
+    prepared = prepare_value(row["value_text"])
     return ValueView(period=row["period"],
                      period_text=format_period(row["period"], frequency),
-                     value_text=row["value_text"],
-                     value_display=format_value(row["value_text"]),
+                     value_text=prepared.token,
+                     value_display=prepared.display,
                      status=status, status_text=flag_text(lang, status) if status else "",
                      fetched_at=row.get("fetched_at") or "",
                      fetched_text=format_datetime(row.get("fetched_at")),
-                     raw_sha=row.get("raw_sha"))
+                     raw_sha=row.get("raw_sha"),
+                     value_exact=prepared.exact)
 
 
 @dataclass(frozen=True)
@@ -215,6 +224,7 @@ class VersionView:
     fetched_text: str
     served: bool
     raw_value: str = ""
+    exact_value: str = ""
 
 
 @dataclass(frozen=True)
@@ -246,6 +256,7 @@ class CrossCheck:
     status_text: str
     unit_text: str
     raw_value: str = ""
+    exact_value: str = ""
 
 
 @dataclass(frozen=True)
@@ -378,6 +389,27 @@ def prepare_group_chart(points, *, frequency: str, title: str, labels: tuple[str
         chart_range_label=chart_ui(lang, "range"), chart_hint=chart_ui(lang, "hint"))
 
 
+def _revision_version(v: dict, lang: str) -> VersionView:
+    prepared = prepare_value(v["value_text"])
+    return VersionView(value_display=prepared.display, raw_value=prepared.token,
+                       exact_value=prepared.exact,
+                       status_text=flag_text(lang, v["status_flag"]) if v["status_flag"] else "",
+                       fetched_text=format_datetime(v["fetched_at"]), served=v["served"])
+
+
+def _cross_check(c: dict, frequency: str, lang: str, family: str) -> CrossCheck:
+    prepared = prepare_value(c["latest_value_text"])
+    return CrossCheck(id=c["id"], source_title=source_title(lang, c["source"]),
+                      attribution=source_text(c["attribution"]),
+                      value_display=prepared.display, raw_value=prepared.token,
+                      exact_value=prepared.exact,
+                      period_text=format_period(c["latest_period"], frequency),
+                      fetched_text=format_datetime(c["latest_fetched_at"]),
+                      status_text=flag_text(lang, c["latest_status_flag"])
+                      if c["latest_status_flag"] else "",
+                      unit_text=series_unit_text(lang, c["unit"], family))
+
+
 def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None = None,
                 lang: str = "pt") -> SeriesDetail | None:
     row = db.public_series(series_id)
@@ -428,32 +460,19 @@ def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None 
     for r in revised[:REVISION_CAP]:
         revisions.append(RevisionView(
             period=r["period"], period_text=format_period(r["period"], frequency),
-            versions=tuple(VersionView(value_display=format_value(v["value_text"]),
-                                       raw_value=v["value_text"],
-                                       status_text=flag_text(lang, v["status_flag"])
-                                       if v["status_flag"] else "",
-                                       fetched_text=format_datetime(v["fetched_at"]),
-                                       served=v["served"]) for v in r["versions"])))
+            versions=tuple(_revision_version(v, lang) for v in r["versions"])))
     derived = []
     for d in db.public_derived_for_base(series_id):
         derived.append(DerivedLink(
             key=d["key"], title=derived_title(lang, d["key"]),
-            unit_text=unit_text(lang, d["unit"]),
+            unit_text=derived_unit_text(lang, d["unit"], row["family"]),
             latest_value_text=d["latest_value_text"],
             latest_value_display=format_value(d["latest_value_text"])
             if d["latest_value_text"] is not None else None,
             latest_period_text=format_period(d["latest_period"], frequency)
             if d["latest_period"] is not None else None,
             caveats=tuple(caveat_text(lang, c) for c in d["caveats"])))
-    cross = tuple(CrossCheck(id=c["id"], source_title=source_title(lang, c["source"]),
-                             attribution=source_text(c["attribution"]),
-                             value_display=format_value(c["latest_value_text"]),
-                             raw_value=c["latest_value_text"],
-                             period_text=format_period(c["latest_period"], frequency),
-                             fetched_text=format_datetime(c["latest_fetched_at"]),
-                             status_text=flag_text(lang, c["latest_status_flag"])
-                             if c["latest_status_flag"] else "",
-                             unit_text=base_unit_text(lang, c["unit"]))
+    cross = tuple(_cross_check(c, frequency, lang, row["family"])
                   for c in db.public_cross_checks(series_id))
     latest = _value_view({"period": row["latest_period"], "value_text": row["latest_value_text"],
                           "status_flag": row["latest_status_flag"],
@@ -464,7 +483,7 @@ def series_page(db: Db, series_id: str, *, window: str = "max", day: str | None 
         geography=row["geography"], geography_text=geography_name(lang, row["geography"]),
         theme=row["theme"], theme_text=theme_text(lang, row["theme"]), frequency=frequency,
         frequency_text=frequency_text(lang, frequency), unit=row["unit"],
-        unit_text=base_unit_text(lang, row["unit"]),
+        unit_text=series_unit_text(lang, row["unit"], row["family"]),
         seasonal_text=seasonal_text(lang, row["seasonal_adjustment"])
         if row["seasonal_adjustment"] else "",
         base_year=row["base_year"], source=row["source"],
@@ -496,6 +515,7 @@ class InputView:
     period_text: str
     value_display: str
     raw_value: str = ""
+    exact_value: str = ""
 
 
 @dataclass(frozen=True)
@@ -523,6 +543,15 @@ class DerivedDetail:
     served_count: int
 
 
+def _plain_value_view(period: str, token: str, frequency: str) -> ValueView:
+    """A calculated value has no publisher status or receipt of its own."""
+    prepared = prepare_value(token)
+    return ValueView(period=period, period_text=format_period(period, frequency),
+                     value_text=prepared.token, value_display=prepared.display,
+                     status=None, status_text="", fetched_at="", fetched_text="",
+                     value_exact=prepared.exact)
+
+
 def derived_page(db: Db, key: str, lang: str = "pt") -> DerivedDetail | None:
     d = db.public_derived(key)
     if d is None or d["latest_period"] is None:
@@ -534,47 +563,42 @@ def derived_page(db: Db, key: str, lang: str = "pt") -> DerivedDetail | None:
     _, rows = db.served_derived_rows(key, 1)
     newest = rows[0] if rows else None
     values = db.public_derived_values(key)
-    base_title = series_title(lang, family_of(d["base_indicator_key"]), d["base_geography"])
+    base_family = family_of(d["base_indicator_key"])
+    base_title = series_title(lang, base_family, d["base_geography"])
     inputs = ()
     if newest is not None:
         observed = db.observations_by_ids([i["observation_id"] for i in newest["inputs"]])
-        inputs = tuple(InputView(
-            series_id=i["series_id"],
-            title=base_title,
-            period_text=format_period(i["period"], frequency),
-            value_display=format_value(observed[i["observation_id"]]["value_text"])
-            if i["observation_id"] in observed else "",
-            raw_value=(observed[i["observation_id"]]["value_text"]
-                       if i["observation_id"] in observed else ""))
-            for i in newest["inputs"])
+        input_views = []
+        for i in newest["inputs"]:
+            observed_row = observed.get(i["observation_id"])
+            prepared = (prepare_value(observed_row["value_text"])
+                        if observed_row is not None else None)
+            input_views.append(InputView(
+                series_id=i["series_id"], title=base_title,
+                period_text=format_period(i["period"], frequency),
+                value_display=prepared.display if prepared else "",
+                raw_value=prepared.token if prepared else "",
+                exact_value=prepared.exact if prepared else ""))
+        inputs = tuple(input_views)
     title = derived_title(lang, key)
     chart_points = tuple({"period": v["period"], "value_text": v["value_text"]} for v in values)
     prepared = prepare_line_chart(chart_points, frequency=frequency, title=title,
-                                  display_unit=unit_text(lang, d["unit"]),
+                                  display_unit=derived_unit_text(lang, d["unit"], base_family),
                                   badge=chart_ui(lang, "calculated"))
     return DerivedDetail(
         key=key, title=title, frequency=frequency,
         formula_text=describe_formula(lang, d["formula"], d["params"], base_title),
-        unit_text=unit_text(lang, d["unit"]),
+        unit_text=derived_unit_text(lang, d["unit"], base_family),
         caveats=tuple(caveat_text(lang, c) for c in d["caveats"]),
-        latest=ValueView(period=d["latest_period"],
-                         period_text=format_period(d["latest_period"], frequency),
-                         value_text=d["latest_value_text"],
-                         value_display=format_value(d["latest_value_text"]), status=None,
-                         status_text="", fetched_at="", fetched_text=""),
-        values=tuple(ValueView(period=v["period"],
-                               period_text=format_period(v["period"], frequency),
-                               value_text=v["value_text"],
-                               value_display=format_value(v["value_text"]), status=None,
-                               status_text="", fetched_at="", fetched_text="")
+        latest=_plain_value_view(d["latest_period"], d["latest_value_text"], frequency),
+        values=tuple(_plain_value_view(v["period"], v["value_text"], frequency)
                      for v in reversed(values)),
         chart_points=chart_points,
         chart=prepared.chart,
         chart_payload=prepared.chart_payload,
         chart_range_label=prepared.chart_range_label, chart_hint=prepared.chart_hint,
         base_id=d["base_series_id"],
-        base_title=series_title(lang, family_of(d["base_indicator_key"]),
-                                d["base_geography"]),
+        base_title=series_title(lang, base_family, d["base_geography"]),
         inputs=inputs,
         computed_text=format_datetime(newest["computed_at"]) if newest else "",
         licence=source_text(newest["licence"]) if newest else "",
@@ -601,6 +625,7 @@ class Card:
     derived_unit_text: str | None
     derived_period_text: str | None
     spark_points: tuple[dict, ...]
+    value_scale_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -712,10 +737,21 @@ def _card(db: Db, row: dict, value: dict, label: str, derived_key: str | None,
     page cannot render different values for the same slot."""
     badge = db.public_derived(derived_key) if derived_key else None
     spark = db.public_recent_values(row["id"], 24)
+    prepared = prepare_value(value["value_text"])
+    source_exponent = unit_scale_exponent(row["unit"])
+    scaled = (scaled_card_value(prepared, source_exponent=source_exponent)
+              if source_exponent is not None else None)
+    scale_text = None
+    value_display = prepared.display
+    if scaled is not None:
+        scale_text = card_scale_label(lang, row["unit"], row["family"], scaled.exponent,
+                                      singular=scaled.value.number == 1)
+        if scale_text is not None:
+            value_display = scaled.value.display
     return Card(
         series_id=row["id"], href=f"/series/{row['id']}", label=label, title=_title(row, lang),
-        value_display=format_value(value["value_text"]),
-        unit_text=base_unit_text(lang, row["unit"]),
+        value_display=value_display,
+        unit_text=series_unit_text(lang, row["unit"], row["family"]),
         period_text=format_period(value["period"], row["frequency"]),
         source_title=source_title(lang, row["source"]),
         fetched_text=format_date(value["fetched_at"]),
@@ -727,12 +763,13 @@ def _card(db: Db, row: dict, value: dict, label: str, derived_key: str | None,
         if badge and badge["latest_value_text"] is not None else None,
         derived_value_display=format_value(badge["latest_value_text"])
         if badge and badge["latest_value_text"] is not None else None,
-        derived_unit_text=unit_text(lang, badge["unit"])
+        derived_unit_text=derived_unit_text(lang, badge["unit"], row["family"])
         if badge and badge["latest_value_text"] is not None else None,
         derived_period_text=format_period(badge["latest_period"], row["frequency"])
         if badge and badge["latest_period"] is not None else None,
         spark_points=tuple({"period": p["period"], "value_text": p["value_text"]}
-                           for p in spark))
+                           for p in spark),
+        value_scale_text=scale_text)
 
 
 def prepare_card(db: Db, series_id: str, derived_key: str | None = None, *,
@@ -920,7 +957,7 @@ def _row(row: dict, value: dict, lang: str) -> Row:
                family_title=family_title(lang, row["family"]),
                geography_text=geography_name(lang, row["geography"]),
                frequency_text=frequency_text(lang, row["frequency"]),
-               unit_text=base_unit_text(lang, row["unit"]),
+               unit_text=series_unit_text(lang, row["unit"], row["family"]),
                source_title=source_title(lang, row["source"]),
                value_display=format_value(value["value_text"]),
                period_text=format_period(value["period"], row["frequency"]),

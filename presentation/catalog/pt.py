@@ -118,7 +118,9 @@ FAMILIES = {
     "euribor_1m": "Taxa Euribor a 1 mês",
     "euribor_3m": "Taxa Euribor a 3 meses",
     "euribor_6m": "Taxa Euribor a 6 meses",
-    "eurostat_electricity_price_household": "Preço da eletricidade para uso doméstico",
+    "eurostat_electricity_price_household": (
+        "Preço semestral da eletricidade doméstica (2 500 a 4 999 kWh/ano, com impostos)"
+    ),
     "eurostat_gdp_per_capita_eur": "PIB per capita",
     "eurostat_gdp_quarterly": "Produto interno bruto",
     "eurostat_gov_debt_pct_gdp": "Dívida pública",
@@ -243,6 +245,47 @@ BASE_UNITS = {
     "kWh": "kWh",
 }
 
+# A base unit that names what the indicator actually counts, keyed by (family, stored unit).
+# Only definitions and units that support the noun appear here; every other series keeps the
+# stored unit text, so a percentage from a population family is never called habitants.
+UNIT_CONTEXTS = {
+    ("ine_population", "N.º"): "habitantes",
+    ("ine_population", "hab."): "habitantes",
+    ("ine_live_births", "N.º"): "nados-vivos",
+    ("ine_live_births", "hab."): "nados-vivos",
+    ("worldbank_population", "N.º"): "habitantes",
+    ("worldbank_urbanization", "N.º"): "habitantes",
+    ("consumer_confidence", "balance"): "pontos de saldo",
+}
+
+# Count nouns a card may multiply by an explicit scale. A family absent here keeps its ordinary
+# value form even when the count is large, because "milhões de número" would say nothing.
+COUNT_SCALE_NOUNS = {
+    "ine_population": "habitantes",
+    "ine_live_births": "nados-vivos",
+    "worldbank_population": "habitantes",
+    "worldbank_urbanization": "habitantes",
+}
+
+# Currency nouns for the same explicit scale. The stored unit may already be in millions.
+UNIT_SCALE_NOUNS = {
+    "EUR": "euros",
+    "MEUR": "euros",
+    "M_EUR_2010": "euros, preços de 2010",
+    "USD": "dólares dos EUA",
+}
+
+# singular, plural
+SCALE_PREFIXES = {
+    6: ("milhão de", "milhões de"),
+    9: ("mil milhões de", "mil milhões de"),
+}
+
+# Calculated units that need a contextual noun, keyed by (base family, unit code).
+DERIVED_UNIT_CONTEXTS = {
+    ("consumer_confidence", "balance"): "pontos de saldo",
+}
+
 FLAGS = {
     "normal": "",
     "estimated": "estimado",
@@ -332,7 +375,7 @@ CURATED_HOME = [
      "derived": "derived.credit_consumer.PT.yoy_change_pct"},
     {"series": "bportugal.deposits_households.PT", "label": "Depósitos das famílias",
      "derived": "derived.deposits_households.PT.yoy_change_pct"},
-    {"series": "bportugal.pt_10y.PT", "label": "Dívida pública a 10 anos",
+    {"series": "bportugal.pt_10y.PT", "label": "Juro das OT a 10 anos",
      "derived": "derived.pt_10y.PT.yoy_change"},
     {"series": "ine.population.PT", "label": "População residente",
      "derived": "derived.population.PT.yoy_change_pct"},
@@ -340,7 +383,7 @@ CURATED_HOME = [
      "derived": "derived.live_births.PT.yoy_change_pct"},
     {"series": "ine.exports_monthly.PT", "label": "Exportações de bens",
      "derived": "derived.exports_monthly.PT.yoy_change_pct"},
-    {"series": "eurostat.electricity_price_household.PT", "label": "Preço da eletricidade",
+    {"series": "eurostat.electricity_price_household.PT", "label": "Eletricidade doméstica",
      "derived": None},
 ]
 

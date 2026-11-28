@@ -59,11 +59,11 @@
       <thead><tr><th scope="col">Período</th><th scope="col" class="num">Valor</th><th scope="col">Estado</th><th scope="col">Recolhido</th></tr></thead>
       <tbody>
         {% for v in page.values %}
-        <tr><td>{{ v.period_text }}</td><td class="num">{{ v.value_display }}</td><td>{{ v.status_text or "-" }}</td><td>{{ v.fetched_text }}</td></tr>
+        <tr><td>{{ v.period_text }}</td><td class="num">{{ v.value_display }}{{ original_value(v.value_text, v.value_display, v.value_exact) }}</td><td>{{ v.status_text or "-" }}</td><td>{{ v.fetched_text }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
-    <p class="note">{{ page.table_note }}</p>
+    <p class="note">{{ page.table_note }} Valores apresentados com até quatro algarismos significativos; «Valor original» mantém o número completo.</p>
   </details>
 </section>
 
@@ -108,7 +108,7 @@
       {% for v in rev.versions %}
       <tr>
         <td>{% if loop.first %}{{ rev.period_text }}{% endif %}</td>
-        <td class="num">{{ v.value_display }}{{ original_value(v.raw_value, v.value_display) }}</td>
+        <td class="num">{{ v.value_display }}{{ original_value(v.raw_value, v.value_display, v.exact_value) }}</td>
         <td>{{ v.fetched_text }}</td>
         <td>{% if v.served %}<span class="badge badge-quiet">em vigor</span>{% else %}substituído{% endif %}</td>
       </tr>
@@ -150,7 +150,7 @@
     <thead><tr><th scope="col">Fonte</th><th scope="col" class="num">Último valor</th><th scope="col">Período</th><th scope="col">Recolhido</th></tr></thead>
     <tbody>
       {% for c in page.cross_checks %}
-      <tr><td>{{ c.source_title }}</td><td class="num">{{ c.value_display }} <span class="unit">{{ c.unit_text }}</span>{{ original_value(c.raw_value, c.value_display) }}</td><td>{{ c.period_text }}</td><td>{{ c.fetched_text }}</td></tr>
+      <tr><td>{{ c.source_title }}</td><td class="num">{{ c.value_display }} <span class="unit">{{ c.unit_text }}</span>{{ original_value(c.raw_value, c.value_display, c.exact_value) }}</td><td>{{ c.period_text }}</td><td>{{ c.fetched_text }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -194,7 +194,8 @@ def test_page_uses_short_country_labels_and_full_titles_elsewhere(countries_clie
     html = countries_client.get("/comparar/eletricidade-domestica").text
     for label in ("Portugal", "Espanha", "França", "Alemanha", "Itália"):
         assert label in html
-    assert "Preço da eletricidade para uso doméstico - Portugal" in html
+    assert ("Preço semestral da eletricidade doméstica "
+            "(2 500 a 4 999 kWh/ano, com impostos) - Portugal") in html
     assert "Eurostat" in html
 
 

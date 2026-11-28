@@ -36,6 +36,12 @@ def unit_text(lang: str, code: str) -> str:
     return _lookup(_catalog(lang).UNITS, "unit", lang, code)
 
 
+def derived_unit_text(lang: str, code: str, family: str = "") -> str:
+    """A calculated unit, using points only where the base definition is a survey balance."""
+    override = _catalog(lang).DERIVED_UNIT_CONTEXTS.get((family, code))
+    return override if override is not None else unit_text(lang, code)
+
+
 def caveat_text(lang: str, code: str) -> str:
     return _lookup(_catalog(lang).CAVEATS, "caveat", lang, code)
 
@@ -70,6 +76,44 @@ def geography_name(lang: str, code: str) -> str:
 
 def base_unit_text(lang: str, code: str) -> str:
     return _lookup(_catalog(lang).BASE_UNITS, "unit", lang, code)
+
+
+# Unit codes whose stored token can be shown at an explicit millions/billions scale on a card.
+# The value is the power of ten the stored unit already applies; a million-euro token is never
+# multiplied by a million again.
+SCALABLE_UNITS: dict[str, int] = {
+    "N.º": 0,
+    "hab.": 0,
+    "EUR": 0,
+    "MEUR": 6,
+    "M_EUR_2010": 6,
+    "USD": 0,
+}
+COUNT_UNITS = frozenset({"N.º", "hab."})
+
+
+def unit_scale_exponent(unit: str) -> int | None:
+    return SCALABLE_UNITS.get(unit)
+
+
+def series_unit_text(lang: str, unit: str, family: str) -> str:
+    """A base series unit with a contextual noun only where the definition names the count."""
+    override = _catalog(lang).UNIT_CONTEXTS.get((family, unit))
+    return override if override is not None else base_unit_text(lang, unit)
+
+
+def card_scale_label(lang: str, unit: str, family: str, exponent: int,
+                     *, singular: bool = False) -> str | None:
+    """The explicit scale phrase for a card value, or None when this unit may not be scaled."""
+    catalog = _catalog(lang)
+    noun = (catalog.COUNT_SCALE_NOUNS.get(family) if unit in COUNT_UNITS
+            else catalog.UNIT_SCALE_NOUNS.get(unit))
+    if not noun:
+        return None
+    prefixes = catalog.SCALE_PREFIXES.get(exponent)
+    if prefixes is None:
+        return None
+    return f"{prefixes[0] if singular else prefixes[1]} {noun}"
 
 
 def flag_text(lang: str, code: str) -> str:

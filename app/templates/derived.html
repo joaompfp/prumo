@@ -33,8 +33,9 @@
     <summary>Ver tabela de valores</summary>
     <table class="data-table">
       <thead><tr><th scope="col">Período</th><th scope="col" class="num">Valor</th></tr></thead>
-      <tbody>{% for v in page.values %}<tr><td>{{ v.period_text }}</td><td class="num">{{ v.value_display }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for v in page.values %}<tr><td>{{ v.period_text }}</td><td class="num">{{ v.value_display }}{{ original_value(v.value_text, v.value_display, v.value_exact) }}</td></tr>{% endfor %}</tbody>
     </table>
+    <p class="note">Valores apresentados com até quatro algarismos significativos; «Valor original» mantém o número completo.</p>
   </details>
 </section>
 
@@ -56,7 +57,7 @@
     <thead><tr><th scope="col">Série</th><th scope="col">Período</th><th scope="col" class="num">Valor</th></tr></thead>
     <tbody>
       {% for i in page.inputs %}
-      <tr><td><a href="{{ base }}/series/{{ i.series_id }}">{{ i.title }}</a></td><td>{{ i.period_text }}</td><td class="num">{{ i.value_display }}{{ original_value(i.raw_value, i.value_display) }}</td></tr>
+      <tr><td><a href="{{ base }}/series/{{ i.series_id }}">{{ i.title }}</a></td><td>{{ i.period_text }}</td><td class="num">{{ i.value_display }}{{ original_value(i.raw_value, i.value_display, i.exact_value) }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

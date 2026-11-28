@@ -5,6 +5,7 @@ changes stored tokens, calculation inputs, plot coordinates or CSV exports. Smal
 nonzero values retain relative precision instead of being rounded to zero.
 """
 import re
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
@@ -51,13 +52,73 @@ def format_value(token: str) -> str:
 
     Half ties round away from zero. CSV and original-value evidence bypass this helper.
     """
+    return prepare_value(token).display
+
+
+@dataclass(frozen=True)
+class PreparedValue:
+    """One stored token prepared for reading.
+
+    `token` is the publisher's spelling and stays available to evidence. `display` is the
+    approved at-most-four-significant-figures reading. `exact` is the same token localized
+    without rounding, for a reader who opens the original-value disclosure. `number` is None
+    when the token is not a finite decimal, so callers never guess a scale for unknown text.
+    """
+
+    token: str
+    display: str
+    exact: str
+    number: Decimal | None
+
+
+def prepare_value(token: str) -> PreparedValue:
+    """The one value preparation shared by tables, figures, cards and CSV-adjacent views."""
+    text = token.strip()
+    value = decimal_or_none(text) if _NUMBER.fullmatch(text) else None
+    if value is None:
+        return PreparedValue(token=token, display=token, exact=token, number=None)
+    return PreparedValue(token=token, display=_rounded_display(value),
+                         exact=localize_exact(text), number=value)
+
+
+def localize_exact(token: str) -> str:
+    """Localize a stored token without rounding it or dropping fractional digits."""
     text = token.strip()
     if not _NUMBER.fullmatch(text):
         return token
-    value = decimal_or_none(text)
-    if value is None:
-        return token
-    return _rounded_display(value)
+    mantissa, marker, exponent = text.lower().partition("e")
+    localized = _localize_fixed(mantissa)
+    return f"{localized}e{int(exponent)}" if marker else localized
+
+
+@dataclass(frozen=True)
+class ScaledValue:
+    """A value shifted to an explicit card scale; `exponent` is that scale's power of ten."""
+
+    value: PreparedValue
+    exponent: int
+
+
+CARD_SCALE_STEPS = (9, 6)
+
+
+def scaled_card_value(value: PreparedValue, *, source_exponent: int = 0) -> ScaledValue | None:
+    """Shift a card value to millions or billions, never re-scaling its stored unit.
+
+    `source_exponent` is the power of ten the stored unit already applies (`MEUR` is 6), so a
+    series already published in millions is never multiplied by a million again. Values below
+    the smallest explicit scale keep their ordinary reader form.
+    """
+    if value.number is None or not value.number:
+        return None
+    base = abs(value.number).scaleb(source_exponent)
+    for exponent in CARD_SCALE_STEPS:
+        if exponent <= source_exponent:
+            continue
+        if base >= Decimal(10) ** exponent:
+            shifted = value.number.scaleb(source_exponent - exponent)
+            return ScaledValue(value=prepare_value(str(shifted)), exponent=exponent)
+    return None
 
 
 def format_axis(value: Decimal) -> str:

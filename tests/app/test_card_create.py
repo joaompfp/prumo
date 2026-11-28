@@ -53,7 +53,8 @@ def _render_card(**overrides) -> str:
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     env.globals["spark"] = lambda points: Markup('<svg class="spark" aria-hidden="true"></svg>')
     env.globals["notebook_copy"] = SimpleNamespace(remove_label="Remover do caderno")
-    context = {"card": _card(), "base": "", **overrides}
+    card = overrides.pop("card", _card())
+    context = {"card": card, "base": "", **overrides}
     return env.get_template("_card.html").render(**context)
 
 
@@ -74,6 +75,22 @@ def test_shared_card_without_the_optional_entry_keeps_the_legacy_bytes():
     assert _render_card() == EXPECTED_LEGACY_CARD
     assert "Criar caderno" not in _render_card()
     assert 'class="card-actions"' not in _render_card()
+
+
+def test_calculated_badge_belongs_to_the_variation_line_not_the_status_cluster():
+    card = _card()
+    card.status_text = "provisório"
+    card.derived_title = "Taxa de desemprego - variação homóloga"
+    card.derived_label = "Variação homóloga"
+    card.derived_value_display = "0,3"
+    card.derived_unit_text = "p.p."
+    card.derived_period_text = "outubro de 2026"
+    html = _render_card(card=card)
+    assert '<p class="card-tags"><span class="flag">provisório</span></p>' in html
+    assert '<span class="badge">Calculado</span>' not in html.split('class="calc-line"')[0]
+    assert ('<p class="calc-line">Variação homóloga: 0,3 p.p. '
+            '<span class="calc-period">outubro de 2026</span> '
+            '<span class="badge calc-badge">Calculado</span></p>') in html
 
 
 def test_shared_card_adds_one_entry_only_when_the_caller_supplies_a_path():

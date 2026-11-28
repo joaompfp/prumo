@@ -121,7 +121,7 @@ def test_page_rounds_display_without_rounding_geometry_or_csv(site_path, token):
         payload = payload_of(response.text)
         assert payload["display"][-1] == [format_value(token) + " %"]
         assert payload["y"][-1] == [float(token)]
-        assert f'<td class="num">{escape(format_value(token))}</td>' in response.text
+        assert f'<td class="num">{escape(format_value(token))}<details' in response.text
         assert (f'class="figure-value">{escape(format_value(token))} '
                 '<span class="figure-unit">') in response.text
         exported = client.get(f"/series/{HICP}.csv")

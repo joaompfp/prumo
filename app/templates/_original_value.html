@@ -1,9 +1,12 @@
 {# One collapsed disclosure of the exact stored token behind a rounded display value.
-   It is omitted when there is no token or when the token is already the display text,
-   so a raw number never appears by default and simple values add no noise. #}
-{% macro original_value(raw, display=None) -%}
+   It is omitted when there is no token or when the token already is the display text,
+   so a raw number never appears by default and simple values add no noise. `localized`
+   is the same unrounded token in PT separators; the raw publisher spelling stays labelled
+   when the two differ. #}
+{% macro original_value(raw, display=None, localized=None) -%}
   {%- set token = raw|string if raw is not none else "" -%}
-  {%- if token and (display is none or token != display|string|trim) -%}
-  <details class="original-value"><summary>Valor original</summary><span class="num">{{ token }}</span></details>
+  {%- set exact = (localized|string) if localized else token -%}
+  {%- if token and (display is none or token != display|string|trim or exact != display|string|trim) -%}
+  <details class="original-value"><summary>Valor original</summary><span class="num">{{ exact }}</span>{% if exact != token %} <span class="orig-token">Token de origem: <code>{{ token }}</code></span>{% endif %}</details>
   {%- endif -%}
 {%- endmacro %}

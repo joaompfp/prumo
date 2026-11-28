@@ -161,6 +161,7 @@ section { margin: 48px 0; }
 .spark-line { fill: none; stroke: var(--ink); stroke-width: 1.8; }
 .spark-end { fill: var(--accent); }
 .calc-line { font-size: 0.8rem; margin: 8px 0 0; color: var(--ink); min-height: 2.6em; }
+.calc-line .calc-badge { margin-left: 6px; }
 .calc-period { color: var(--muted); }
 .card-source {
   font-size: 0.75rem; color: var(--muted); margin: 12px 0 8px;
@@ -218,6 +219,12 @@ section { margin: 48px 0; }
 .data-table a:hover { color: var(--accent); }
 .data-table tbody tr:hover { background: var(--accent-soft); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Exact-value evidence sits inside a numeric cell but must wrap and read left to right. */
+.original-value { margin-top: 4px; font-size: 0.72rem; color: var(--muted); white-space: normal; text-align: left; }
+.original-value summary { cursor: pointer; }
+.original-value .num { color: var(--ink); font-variant-numeric: tabular-nums; }
+.orig-token { display: block; margin-top: 2px; }
+.orig-token code { white-space: normal; }
 .data-table .unit { color: var(--muted); font-size: 0.85em; }
 .row-meta { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
 .flag {

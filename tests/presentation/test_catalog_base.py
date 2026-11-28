@@ -13,14 +13,18 @@ import yaml
 from presentation import (
     MissingText,
     base_unit_text,
+    card_scale_label,
+    derived_unit_text,
     family_title,
     flag_text,
     frequency_text,
     geography_name,
     seasonal_text,
     series_title,
+    series_unit_text,
     source_title,
     theme_text,
+    unit_scale_exponent,
     withheld_note,
 )
 from presentation.catalog import en, pt
@@ -133,6 +137,48 @@ def test_curated_home_resolves_to_active_series_and_declared_derived():
             assert card["derived"] in derived, card["derived"]
             assert derived[card["derived"]]["base"] == card["series"]
             assert derived[card["derived"]].get("active") is not False
+
+
+def test_highlights_name_the_bond_yield_and_the_electricity_band():
+    labels = {card["series"]: card["label"] for card in pt.CURATED_HOME}
+    assert labels["bportugal.pt_10y.PT"] == "Juro das OT a 10 anos"
+    assert labels["eurostat.electricity_price_household.PT"] == "Eletricidade doméstica"
+    electricity = pt.FAMILIES["eurostat_electricity_price_household"]
+    assert "2 500 a 4 999 kWh/ano" in electricity
+    assert "impostos" in electricity and "semestral" in electricity
+    assert "Dívida pública a 10 anos" not in labels.values()
+
+
+def test_context_units_are_only_used_where_the_definition_names_the_count():
+    assert series_unit_text("pt", "N.º", "ine_population") == "habitantes"
+    assert series_unit_text("pt", "N.º", "ine_live_births") == "nados-vivos"
+    assert series_unit_text("pt", "N.º", "worldbank_population") == "habitantes"
+    assert series_unit_text("pt", "balance", "consumer_confidence") == "pontos de saldo"
+    assert series_unit_text("pt", "N.º", "ine_deaths") == "número"
+    assert series_unit_text("pt", "%", "hicp_yoy") == "%"
+    assert {family for family, _ in pt.UNIT_CONTEXTS} <= set(pt.FAMILIES)
+
+
+def test_card_scale_labels_are_explicit_and_never_scale_unsupported_units():
+    assert card_scale_label("pt", "N.º", "ine_population", 6) == "milhões de habitantes"
+    assert card_scale_label("pt", "N.º", "ine_population", 6,
+                            singular=True) == "milhão de habitantes"
+    assert card_scale_label("pt", "MEUR", "credit_consumer", 9) == "mil milhões de euros"
+    assert card_scale_label("pt", "EUR", "eurostat_gdp_quarterly", 6) == "milhões de euros"
+    assert card_scale_label("pt", "N.º", "ine_deaths", 6) is None
+    assert card_scale_label("pt", "%", "hicp_yoy", 6) is None
+
+
+@pytest.mark.parametrize("unit", ["%", "pp", "balance", "I15", "EUR/kWh", "GWh", "tep/M€",
+                                  "Mton CO2e"])
+def test_rates_indices_and_physical_units_never_receive_a_card_scale(unit):
+    assert unit_scale_exponent(unit) is None
+
+
+def test_derived_balance_units_use_points_only_for_the_consumer_survey():
+    assert derived_unit_text("pt", "balance", "consumer_confidence") == "pontos de saldo"
+    assert derived_unit_text("pt", "balance", "ine_conf_manufacturing") == "saldo"
+    assert derived_unit_text("pt", "pp", "pt_10y") == "p.p."
 
 
 def test_every_derived_title_states_its_unit():
