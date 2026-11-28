@@ -381,7 +381,8 @@ def _needs_shared_preparation(doc: documents.ChartDocument) -> bool:
     """
     return (doc.comparison_group is not None or bool(doc.series_extra)
             or doc.axes is not None or doc.frequency != "original"
-            or doc.transform != "original" or len(doc.series_ids) > 2)
+            or doc.transform != "original" or doc.coverage != "common"
+            or len(doc.series_ids) > 2)
 
 
 def chart_definition_problem(doc: documents.ChartDocument, rows: tuple[dict, ...]) -> str | None:
@@ -451,7 +452,8 @@ def _shared_chart_view(db: Db, slug: str, doc: documents.ChartDocument,
         mode="explicit", group=series_ids, scale=scale,
         window=_CMS_WINDOWS[doc.window], day=doc.day,
         frequency="anual" if doc.frequency == "annual" else "original",
-        transform=doc.transform, base=doc.base, axes=tuple(doc.axes or ()))
+        transform=doc.transform, base=doc.base, axes=tuple(doc.axes or ()),
+        coverage=doc.coverage)
     panel = notebook_chart.prepare(db, series_ids, cards, settings, lang=lang, title=doc.title)
     if not panel.drawable:
         log.warning("cms chart %s: shared preparation unavailable in state %s",

@@ -223,7 +223,9 @@ def prepare_calendar(db: Db, rows: tuple[dict, ...], labels: tuple[str, ...],
         template = (copy.chart_calendar_excluded_one if count == 1
                     else copy.chart_calendar_excluded_many)
         excluded_parts.append(template.format(count=format_count(count), label=label))
-    alignment_text = " ".join((copy.chart_calendar_alignment, *excluded_parts))
+    alignment_text = " ".join((
+        "Todos os períodos disponíveis, com lacunas explícitas e sem interpolação."
+        if settings.coverage == "all" else copy.chart_calendar_alignment, *excluded_parts))
     return notebook_chart.NotebookChart(
         state="ready", state_label="", reason="", chart=model, chart_payload=payload,
         chart_range_label=chart_ui(lang, "range"), chart_hint=chart_ui(lang, "hint"),

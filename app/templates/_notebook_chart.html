@@ -42,6 +42,7 @@
   </figure>
   {% else %}
   <p class="empty-state">{{ panel.reason }}</p>
+  {% if page.annual_path %}<p><a class="{{ btn_class('outline-secondary') }}" href="{{ base }}{{ page.annual_path }}">Aplicar a transformação com frequência anual</a></p>{% endif %}
   {% endif %}
 
   <form id="notebook-chart-form" class="notebook-chart-form" action="{{ base }}/caderno" method="get" aria-label="{{ page.copy.chart_settings_summary }}">

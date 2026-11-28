@@ -7,7 +7,7 @@ a malformed or over-limit address is the same generic 404 as an unpublic page.
 from fastapi import Request
 from fastapi.responses import HTMLResponse
 
-from app import addresses, notebook, notebook_chart, seo
+from app import addresses, cms_comparisons, notebook, notebook_chart, seo
 from ingest.db import ReadOnlyOpenError, read_db_readonly
 
 PAGE_METHODS = ["GET", "HEAD"]
@@ -53,13 +53,15 @@ def add_routes(app, *, templates, render, unavailable) -> None:
             return noindex(render(templates, request, "400.html", {
                 "recovery_path": recovery, "retained_count": len(refs),
             }, status=400, meta=seo.notebook_error_meta()))
-        data, failure = load(request, lambda db: notebook.page(
-            db, selection, query, chart_settings=settings))
+        result, failure = load(request, lambda db: (notebook.page(
+            db, selection, query, chart_settings=settings),
+            cms_comparisons.notebook_examples(db) if not selection else ()))
         if failure is not None:
             return noindex(failure)
-        assert data is not None  # the only None branch is the failure return above
+        assert result is not None
+        data, examples = result
         selection_script = bool(data.query and data.results)
-        return noindex(render(templates, request, "notebook.html", {"page": data},
+        return noindex(render(templates, request, "notebook.html", {"page": data, "examples": examples},
                               script=data.chart_panel.chart_payload is not None
                               or selection_script,
                               meta=seo.notebook_meta(data.copy.title)))

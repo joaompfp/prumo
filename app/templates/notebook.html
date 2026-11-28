@@ -16,6 +16,14 @@
 
 {% if page.addressed %}{% include "_notebook_chart.html" %}{% endif %}
 
+{% if not page.addressed %}
+<section class="notebook-examples" aria-labelledby="exemplos">
+  <h2 id="exemplos">Começar uma análise</h2>
+  <p>Reúne até doze indicadores e escolhe até seis para o gráfico. A ligação guarda as escolhas; os valores acompanham as publicações.</p>
+  {% if examples %}<ul>{% for example in examples %}<li><a href="{{ base }}{{ example.notebook_path }}">{{ example.title }}</a> · <a href="{{ base }}{{ example.published_path }}">Ver comparação publicada</a></li>{% endfor %}</ul>{% endif %}
+  <p><a href="{{ base }}/pesquisa">Escolher indicadores no catálogo</a></p>
+</section>
+{% endif %}
 {% include "_notebook_search.html" %}
 
 <section class="notebook-selection" aria-labelledby="selecao">

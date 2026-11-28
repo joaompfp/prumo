@@ -7,7 +7,7 @@ template cannot mutate what the page was assembled from.
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Generic, Sequence, TypeVar
 from urllib.parse import urlencode
 
@@ -863,6 +863,7 @@ class Row:
     period_text: str
     status_text: str
     fetched_text: str
+    coverage_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -1229,6 +1230,10 @@ def search_page(db: Db, query: str = "", *, theme: str = "", group: str = "",
         countries, key=lambda code: discovery.sort_key(geography_name(lang, code))))
     chunk, page, pages = _page_slice(ordered, page, SEARCH_PAGE_SIZE)
     prepared = _served_rows(db, chunk, lang)
+    if family:
+        prepared = tuple(replace(row, coverage_text=" a ".join(
+            format_period(period, next(r["frequency"] for r in chunk if r["id"] == row.id))
+            for period in db.public_served_bounds(row.id) if period)) for row in prepared)
     refs = tuple(selection)
     selected = _selected_references(rows, refs, lang)
     visible_ids = {row.id for row in prepared}

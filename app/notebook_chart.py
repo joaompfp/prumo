@@ -38,7 +38,7 @@ from presentation import (
 from presentation.notebook import NotebookCopy, text
 
 PARAM_NAMES = ("g", "grafico", "escala", "janela", "dia",
-               "frequencia", "transformacao", "base")
+               "frequencia", "transformacao", "base", "cobertura")
 MAX_GROUP = GROUP_MAX_SERIES
 _WINDOW_CODES = (("1a", "1y", "chart_window_1a"),
                  ("10a", "10y", "chart_window_10a"),
@@ -171,6 +171,7 @@ class ChartSettings:
     transform: str = "original"
     base: str | None = None
     axes: tuple[int, ...] = ()
+    coverage: str = "common"
 
     def params(self) -> list[tuple[str, str]]:
         """The address parameters, defaults omitted, in one stable order.
@@ -198,6 +199,8 @@ class ChartSettings:
             out.append(("transformacao", self.transform))
         if self.base:
             out.append(("base", self.base))
+        if self.coverage != "common":
+            out.append(("cobertura", self.coverage))
         return out
 
 
@@ -304,9 +307,12 @@ def _parse_settings(values, selection: tuple[str, ...]) -> ChartSettings:
         if _BASE_YEAR.fullmatch(base) is None or not 1 <= int(base) <= 9999:
             raise _BadAddress("base")
         base_value = base
+    coverage = _single(values, "cobertura") or "common"
+    if coverage not in ("common", "all"):
+        raise _BadAddress("cobertura")
     return ChartSettings(mode=mode, group=tuple(group), scale=scale, window=window,
                           day=day_value, frequency=frequency, transform=transform,
-                          base=base_value)
+                          base=base_value, coverage=coverage)
 
 
 def without_side(settings: ChartSettings, series_id: str) -> ChartSettings:
@@ -891,6 +897,13 @@ def prepare(db: Db, addressed: tuple[str, ...], cards: dict[str, reads.Card],
     if labels is None:
         return _empty("unavailable", copy.chart_duplicate_labels, settings, choices, copy)
 
+    if settings.coverage == "all" and (transform_request or
+                                        (annual_request and (mixed or frequency != "A"))):
+        return _empty("unavailable",
+                      "Todos os períodos está disponível para os valores originais. "
+                      "As harmonizações e transformações anuais usam períodos comuns.",
+                      settings, choices, copy)
+
     if transform_request or (annual_request and (mixed or frequency != "A")):
         from app import calendar_notebook
         return calendar_notebook.prepare_annual(
@@ -900,7 +913,7 @@ def prepare(db: Db, addressed: tuple[str, ...], cards: dict[str, reads.Card],
     if mixed and not frequencies <= {"A", "S", "Q", "M", "D"}:
         return _empty("unavailable", copy.chart_method_unavailable, settings, choices, copy)
 
-    if mixed:
+    if mixed or (settings.coverage == "all" and frequency in {"A", "S", "Q", "M", "D"}):
         from app import calendar_notebook
         return calendar_notebook.prepare_calendar(
             db, rows_tuple, labels, settings, choices, copy, lang, axes=axes, title=title)

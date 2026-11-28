@@ -38,7 +38,7 @@ _TRANSFORMS = ("original", "base100", "pp")
 _COMPARISON_GROUPS = ("portugal", "countries", "general")
 _BASE_YEAR = re.compile(r"[0-9]{4}\Z")
 _ANALYTICAL_FIELDS = frozenset(
-    {"frequency", "transform", "base", "comparison_group"}
+    {"frequency", "transform", "base", "comparison_group", "coverage", "notebook_example"}
     | {f"series_extra_{index}" for index in range(MAX_EXTRA_SERIES)}
     | {f"axis_{index}" for index in range(SERIES_SLOTS)}
 )
@@ -394,6 +394,8 @@ def chart_body(fields: dict[str, str]) -> dict:
         transform=transform,
         base=base,
         comparison_group=comparison_group,
+        coverage=fields.get("coverage", "common") or "common",
+        notebook_example=fields.get("notebook_example") == "on",
     )
     return body
 
@@ -500,6 +502,8 @@ def submitted_document(kind: str, fields: dict[str, str]) -> dict:
             "transform": fields.get("transform", ""),
             "base": fields.get("base", ""),
             "comparison_group": fields.get("comparison_group", ""),
+            "coverage": fields.get("coverage", "common"),
+            "notebook_example": fields.get("notebook_example") == "on",
         }
 
     merged = dict(fields)
@@ -763,7 +767,7 @@ def _dom_field(kind: str, fields: dict[str, str], name: str, *, create: bool,
         if name.startswith("axis_"):
             return f"{prefix}-axis-{name.rsplit('_', 1)[1]}"
         if name in ("derived_key", "window", "scale", "frequency", "transform", "base",
-                    "comparison_group", "day"):
+                    "comparison_group", "day", "coverage"):
             control = "derived" if name == "derived_key" else (
                 "group" if name == "comparison_group" else name)
             return f"{prefix}-{control}"
@@ -787,7 +791,7 @@ def _dom_field(kind: str, fields: dict[str, str], name: str, *, create: bool,
             return "chart-derived"
         if name == "comparison_group":
             return "chart-group"
-        if name in ("window", "scale", "frequency", "transform", "base", "day"):
+        if name in ("window", "scale", "frequency", "transform", "base", "day", "coverage"):
             return f"chart-{name}"
         return name.replace("_", "-")
     if name.startswith("block_"):

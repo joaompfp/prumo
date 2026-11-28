@@ -25,7 +25,8 @@
     <dl class="series-result-facts">
       <div><dt>Período</dt><dd>{{ row.period_text }}</dd></div>
       <div><dt>Fonte</dt><dd>{{ row.source_title }}</dd></div>
-      <div><dt>Recolhido</dt><dd>{{ row.fetched_text }}</dd></div>
+      <div><dt>Recolha original</dt><dd>{{ row.fetched_text }}</dd></div>
+      {% if row.coverage_text %}<div><dt>Cobertura</dt><dd>{{ row.coverage_text }}</dd></div>{% endif %}
     </dl>
     {% if not selectable %}
     <p class="series-result-action">

@@ -9,6 +9,12 @@
   <h1>Comparações</h1>
   <p class="lede">Indicadores relacionados, com escalas e períodos identificados.</p>
 </header>
+<form action="{{ base }}/comparar" method="get" class="filters">
+  <label>Pesquisar comparações<input class="form-control" type="search" name="q" value="{{ page.query }}" maxlength="200"></label>
+  <label>Tema<select class="form-select" name="tema"><option value="">Todos os temas</option>{% for code, title in page.theme_options %}<option value="{{ code }}"{% if code == page.theme %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+  <button class="btn btn-primary" type="submit">Procurar</button>
+</form>
+<p class="note">{{ page.count }} comparações publicadas{% if page.query or page.theme %} com estes critérios{% endif %}.</p>
 {% for group in page.groups %}
 <section class="{{ group.code }}-comparisons" aria-labelledby="{{ group.code }}">
   <div class="section-head"><h2 id="{{ group.code }}">{{ group.title }}</h2></div>

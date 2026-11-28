@@ -351,6 +351,15 @@ class ChartDocument(_CmsModel):
     transform: Transform = "original"
     base: str | None = None
     comparison_group: ComparisonGroup | None = None
+    coverage: Literal["common", "all"] = "common"
+    notebook_example: bool = False
+
+    @model_validator(mode="after")
+    def _coverage_contract(self):
+        if self.coverage == "all" and (self.derived_key is not None or
+                self.frequency != "original" or self.transform != "original"):
+            raise ValueError("todos os períodos requer valores e frequência originais")
+        return self
 
     @property
     def series_ids(self) -> tuple[str, ...]:

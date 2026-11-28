@@ -119,6 +119,16 @@ não se editam aqui.</p>
 {%- set group_value = doc.comparison_group if doc.comparison_group is defined and doc.comparison_group is not none else "" %}
 <fieldset class="chart-analysis">
 <legend>Janela, escala e transformação</legend>
+<label class="form-check"><input class="form-check-input" type="checkbox" name="notebook_example"{% if doc.notebook_example|default(false) %} checked{% endif %}> Propor como exemplo inicial do Caderno (apenas após publicação)</label>
+<div class="field">
+  <label class="form-label" for="{{ prefix }}-coverage">Cobertura temporal</label>
+  <select class="form-select" id="{{ prefix }}-coverage"{{ error_attrs(prefix ~ "-coverage", error_field) }} name="coverage">
+    <option value="common"{% if doc.coverage|default("common") == "common" %} selected{% endif %}>Períodos comuns quando a frequência coincide</option>
+    <option value="all"{% if doc.coverage|default("common") == "all" %} selected{% endif %}>Todos os períodos disponíveis, sem interpolação</option>
+  </select>
+  {{ field_error(prefix ~ "-coverage", error_field, error) }}
+  <span class="form-hint">Todos os períodos requer valores e frequências originais. As revisões anteriores conservam a cobertura original.</span>
+</div>
 <div class="form-grid chart-analysis-grid">
   <div class="field">
     <label class="form-label" for="{{ prefix }}-window">Janela</label>

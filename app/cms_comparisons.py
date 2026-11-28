@@ -1,15 +1,10 @@
-"""The public comparison directory reads published CMS content only.
-
-This is a listing of authored chart revisions, not another curation registry. Drafts cannot
-change it; withdrawing a publication cannot revive a hard-coded comparison. All chart values
-and eligibility still come from the authoritative CMS preparation on the caller's snapshot.
-"""
+"""Discover only the operator's eligible, published comparison revisions."""
 from dataclasses import dataclass
 
-from app import cms_reads
+from app import cms_reads, discovery, notebook, notebook_chart
 from ingest import cms as documents
 from ingest.db import Db
-from presentation import MissingText, base_unit_text, family_of, series_title
+from presentation import MissingText, base_unit_text, family_of, series_title, theme_text
 
 GROUPS = (("portugal", "Portugal"), ("countries", "Entre países"), ("general", "Outras leituras"))
 
@@ -21,6 +16,8 @@ class ComparisonSummary:
     note: str
     window_text: str
     series_count: int
+    series_ids: tuple[str, ...] = ()
+    themes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -33,41 +30,95 @@ class ComparisonGroup:
 @dataclass(frozen=True)
 class ComparisonIndex:
     groups: tuple[ComparisonGroup, ...]
+    query: str = ""
+    theme: str = ""
+    theme_options: tuple[tuple[str, str], ...] = ()
+    count: int = 0
+
+
+@dataclass(frozen=True)
+class NotebookExample:
+    title: str
+    published_path: str
+    notebook_path: str
 
 
 def public_chart(db: Db, slug: str, lang: str = "pt") -> cms_reads.CmsChartView | None:
-    """The published editorial comparison, never a query-string selection."""
     view = cms_reads.public_chart(db, slug, lang)
     return view if view is not None and view.comparison_group is not None else None
 
 
-def index(db: Db, lang: str = "pt") -> ComparisonIndex:
-    groups: dict[str, list[ComparisonSummary]] = {code: [] for code, _ in GROUPS}
+def _published(db: Db, lang: str):
+    """Resolve definitions once, using fresh publication and source eligibility facts."""
     catalogue = {row["id"]: {**row, "family": family_of(row["indicator_key"])}
                  for row in db.public_catalogue()}
     for meta in db.cms_list("chart", published_only=True):
-        # Read the published body first: library charts do not incur a statistical read.
-        row = db.cms_revision("chart", meta["slug"], meta["published_revision_id"])
-        if row is None:
+        revision = db.cms_revision("chart", meta["slug"], meta["published_revision_id"])
+        if revision is None:
             continue
         try:
-            document = documents.parse_body("chart", row["body_json"])
+            doc = documents.parse_body("chart", revision["body_json"])
         except (documents.CmsDocumentError, ValueError):
             continue
-        if not isinstance(document, documents.ChartDocument) or document.comparison_group is None:
+        if not isinstance(doc, documents.ChartDocument) or doc.comparison_group is None:
             continue
-        rows = tuple(catalogue[sid] for sid in document.series_ids if sid in catalogue)
-        if cms_reads.chart_definition_problem(document, rows):
+        rows = tuple(catalogue[sid] for sid in doc.series_ids if sid in catalogue)
+        if cms_reads.chart_definition_problem(doc, rows):
             continue
         try:
-            for selected in rows:
-                series_title(lang, selected["family"], selected["geography"])
-                base_unit_text(lang, selected["unit"])
+            for row in rows:
+                series_title(lang, row["family"], row["geography"])
+                base_unit_text(lang, row["unit"])
         except MissingText:
             continue
-        groups[document.comparison_group].append(ComparisonSummary(
-            slug=meta["slug"], title=document.title, note=document.note,
-            window_text=cms_reads.WINDOW_TEXT[document.window], series_count=len(rows)))
-    return ComparisonIndex(groups=tuple(
-        ComparisonGroup(code=code, title=title, rows=tuple(rows))
-        for code, title in GROUPS if (rows := groups[code])))
+        yield meta, doc, rows
+
+
+def index(db: Db, lang: str = "pt", *, query: str = "", theme: str = "") -> ComparisonIndex:
+    groups: dict[str, list[ComparisonSummary]] = {code: [] for code, _ in GROUPS}
+    seen_themes: set[str] = set()
+    terms = discovery.terms(query[:200])
+    for meta, doc, rows in _published(db, lang):
+        themes = tuple(sorted({row['theme'] for row in rows}))
+        seen_themes.update(themes)
+        haystack = discovery.search_text(doc.title + ' ' + doc.note)
+        if theme and theme not in themes:
+            continue
+        if terms and not all(term in haystack for term in terms):
+            continue
+        groups[doc.comparison_group].append(ComparisonSummary(
+            slug=meta['slug'], title=doc.title, note=doc.note,
+            window_text=cms_reads.WINDOW_TEXT[doc.window], series_count=len(rows),
+            series_ids=doc.series_ids, themes=themes))
+    prepared = tuple(ComparisonGroup(code, title, tuple(rows))
+                     for code, title in GROUPS if (rows := groups[code]))
+    return ComparisonIndex(prepared, query[:200], theme,
+        tuple((code, theme_text(lang, code)) for code in sorted(seen_themes)),
+        sum(len(group.rows) for group in prepared))
+
+
+def notebook_examples(db: Db, lang: str = 'pt') -> tuple[NotebookExample, ...]:
+    """Examples are an explicit editable CMS choice, never a code-curated analysis."""
+    examples = []
+    for meta, doc, rows in _published(db, lang):
+        if not doc.notebook_example or doc.window == '1y':
+            continue
+        # Reader addresses infer axis allocation. Do not offer a misleading copy
+        # of a document whose explicit membership reverses that allocation.
+        signatures = tuple(notebook_chart.axis_signature(row) for row in rows)
+        scale = 'dupla' if doc.scale == 'dual' else 'comum'
+        automatic = notebook_chart.allocate_axes(signatures, scale)
+        if doc.axes is not None and tuple(doc.axes) != automatic.axes:
+            continue
+        if public_chart(db, meta['slug'], lang) is None:
+            continue
+        settings = notebook_chart.ChartSettings(
+            mode='explicit', group=doc.series_ids, scale=scale,
+            window={'max': 'max', '5y': '5a', '10y': '10a'}[doc.window],
+            day=doc.day, frequency='anual' if doc.frequency == 'annual' else 'original',
+            transform=doc.transform, base=doc.base, coverage=doc.coverage)
+        examples.append(NotebookExample(doc.title, '/comparar/' + meta['slug'],
+                                        notebook.selection_path(doc.series_ids, chart=settings)))
+        if len(examples) == 6:
+            break
+    return tuple(examples)

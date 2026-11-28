@@ -315,15 +315,22 @@ def create_app(db_path: str | None = None) -> FastAPI:
                     target = f"{target}#pesquisa"
                 return RedirectResponse(target, status_code=303)
 
-        try:
-            data = _read(request, lambda db: reads.search_page(
+        def discover(db):
+            data = reads.search_page(
                 db, q, theme=tema, group=grupo, source=fonte, frequency=frequencia,
                 page=page, selection=selection, duplicate_count=duplicates,
-                family=familia, geography=pais))
+                family=familia, geography=pais)
+            visible = {row.id for row in data.rows}
+            related = tuple(row for group in cms_comparisons.index(db).groups
+                            for row in group.rows if visible.intersection(row.series_ids))
+            return data, related[:6]
+
+        try:
+            data, related = _read(request, discover)
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
         return _render(templates, request, "search.html", {
-            "page": data,
+            "page": data, "related": related,
             "chart_fields": discovery_selection.chart_form_params(settings),
         }, script=bool(data.rows),
             meta=seo.search_meta(data, indexable=not request.query_params))
@@ -343,9 +350,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
                        meta=seo.methodology_meta())
 
     @app.api_route("/comparar", methods=PAGE_METHODS, response_class=HTMLResponse)
-    def comparisons_index(request: Request):
+    def comparisons_index(request: Request, q: str = "", tema: str = ""):
         try:
-            data = _read(request, cms_comparisons.index)
+            data = _read(request, lambda db: cms_comparisons.index(db, query=q, theme=tema))
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
         return _render(templates, request, "compare_index.html", {"page": data},

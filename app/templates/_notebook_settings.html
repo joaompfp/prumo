@@ -21,6 +21,16 @@
       </div>
     </fieldset>
     <fieldset class="settings-group">
+      <legend>Cobertura temporal</legend>
+      <label>Períodos no gráfico
+        <select class="form-select" name="cobertura">
+          <option value="common"{% if panel.settings.coverage == "common" %} selected{% endif %}>Períodos comuns (comportamento original)</option>
+          <option value="all"{% if panel.settings.coverage == "all" %} selected{% endif %}>Todos os períodos disponíveis</option>
+        </select>
+      </label>
+      <p class="note">Sem preencher lacunas. Frequências mistas mantêm o calendário original. As transformações anuais requerem períodos comuns.</p>
+    </fieldset>
+    <fieldset class="settings-group">
       <legend>{{ page.copy.chart_treatment_group }}</legend>
       <div class="notebook-chart-pair">
         <label>{{ page.copy.chart_frequency_legend }}

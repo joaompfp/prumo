@@ -104,5 +104,6 @@
   {% endif %}
 
 </form>
+{% if related %}<section aria-labelledby="comparacoes-relacionadas"><h2 id="comparacoes-relacionadas">Comparações publicadas relacionadas</h2><ul>{% for comparison in related %}<li><a href="{{ base }}/comparar/{{ comparison.slug }}">{{ comparison.title }}</a></li>{% endfor %}</ul></section>{% endif %}
 {% endblock %}
 {% block scripts %}{% if page.rows %}<script src="{{ base }}{{ selection_js }}" defer></script>{% endif %}{% endblock %}
