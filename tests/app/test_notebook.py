@@ -368,7 +368,7 @@ def test_quick_search_has_one_native_form_for_the_query_and_the_batch(notebook_c
     assert "Catálogo completo" in visible(html)
     assert "Pesquisa rápida neste caderno" not in visible(html)
 
-    assert '<script src="/static/js/selection.js" defer></script>' in html
+    assert '<script src="/static/js/selection.js?v=' in html
     assert "script-src 'self'" in response.headers["content-security-policy"]
 
 
@@ -569,7 +569,7 @@ def test_notebook_selection_asset_only_accompanies_quick_search_results(notebook
 
     results = notebook_client.get(f"/caderno?s={HICP}&q=desemprego")
     assert results.headers["content-security-policy"] == SCRIPT_CSP
-    assert '<script src="/static/js/selection.js" defer></script>' in results.text
+    assert '<script src="/static/js/selection.js?v=' in results.text
     assert "onclick=" not in results.text and "javascript:" not in results.text
 
 
@@ -643,7 +643,7 @@ def test_same_selection_reopens_under_both_public_prefixes(site_path):
     assert 'action="/dados/caderno"' in prefixed_html
     assert ('<form id="notebook-search-form" class="notebook-batch" '
             'action="/dados/pesquisa" method="get">') in prefixed_html
-    assert '<script src="/dados/static/js/selection.js" defer></script>' in prefixed_html
+    assert '<script src="/dados/static/js/selection.js?v=' in prefixed_html
     assert canonical_href(prefixed_html) == f"/dados/caderno?s={HICP}&s={UNEMP}"
     assert clear_href(prefixed_html) == "/dados/caderno?q=desemprego"
     assert 'href="/dados/series/' in prefixed_html

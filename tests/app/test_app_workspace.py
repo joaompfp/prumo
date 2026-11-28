@@ -47,7 +47,7 @@ def test_notebook_primary_add_and_secondary_settings_are_distinct(client):
 def test_workspace_styles_are_local_prefix_safe_and_readable_in_preview(client):
     for prefix in ('', '/dados'):
         html = client.get('/comparar', headers={'X-Forwarded-Prefix': prefix}).text
-        assert f'href="{prefix}/static/css/workspace.css"' in html
+        assert f'href="{prefix}/static/css/workspace.css?v=' in html
         assert 'directory-main' in html
     response = client.get('/static/css/workspace.css')
     assert response.status_code == 200

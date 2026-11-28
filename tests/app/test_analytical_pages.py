@@ -54,7 +54,7 @@ def test_detail_pages_share_the_analytical_shell_and_local_inspector(analytical_
         assert len(root.find_all("div", "notebook-workspace")) == 1
         assert len(root.find_all("h1")) == 1
         assert len(root.find_all("section", "notebook-chart")) == 1
-        assert f'href="{prefix}/static/css/chart-inspector.css"' in html
+        assert f'href="{prefix}/static/css/chart-inspector.css?v=' in html
         asset = client.get("/static/css/chart-inspector.css")
         assert asset.status_code == 200 and "min-height: 48px" in asset.text
         assert payload_of(html)["display"]

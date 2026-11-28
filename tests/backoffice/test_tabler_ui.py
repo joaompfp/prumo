@@ -15,7 +15,8 @@ TABLER = "/static/vendor/tabler/1.7.5/tabler.min.css"
 
 
 def _stylesheets(html):
-    return re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
+    return [href.split("?", 1)[0] for href in
+            re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)]
 
 
 def _control_tags(html):

@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+from app import assets
 from app.calendar_model import MISSING_TEXT, CalendarModel
 from app.chart_model import ComparisonModel, LineChartModel
 
@@ -24,12 +25,12 @@ def _manifest() -> dict:
 
 def asset_path() -> str:
     """The content-fingerprinted local bundle URL, relative to the validated mount base."""
-    manifest = _manifest()
-    return f"/static/{manifest['asset']}?v={manifest['sha256'][:12]}"
+    versioned = assets.asset_url("js/prumo-charts.min.js")
+    return versioned if "?v=" in versioned else f"/static/{_manifest()['asset']}"
 
 
 def asset_sha256() -> str:
-    return _manifest()["sha256"]
+    return assets.content_sha256("js/prumo-charts.min.js") or _manifest()["sha256"]
 
 
 def _finite(value) -> float | None:

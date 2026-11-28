@@ -232,9 +232,10 @@ def test_task_pages_suppress_the_global_search_and_keep_their_own(client):
 
 def test_discovery_stylesheet_is_unconditional_and_mount_aware(client):
     for path in ("/", "/pesquisa", "/caderno", f"/series/{HICP}"):
-        assert '<link rel="stylesheet" href="/static/css/discovery.css">' in client.get(path).text
+        assert '<link rel="stylesheet" href="/static/css/discovery.css?v=' in \
+            client.get(path).text
     prefixed = client.get("/", headers={"X-Forwarded-Prefix": "/dados"}).text
-    assert '<link rel="stylesheet" href="/dados/static/css/discovery.css">' in prefixed
+    assert '<link rel="stylesheet" href="/dados/static/css/discovery.css?v=' in prefixed
 
 
 def test_footer_keeps_the_admin_entry_discoverable(client):
@@ -259,9 +260,9 @@ def test_forwarded_prefix_root_path_and_real_mount_render_the_same_mounted_chrom
         assert 'href="/dados/pesquisa"' in header
         assert 'href="/dados/comparar"' in header
         assert 'action="/dados/pesquisa"' in header
-        assert 'href="/dados/static/css/prumo.css"' in html
-        assert 'href="/dados/static/css/app-shell.css"' in html
-        assert 'href="/dados/static/css/discovery.css"' in html
+        assert 'href="/dados/static/css/prumo.css?v=' in html
+        assert 'href="/dados/static/css/app-shell.css?v=' in html
+        assert 'href="/dados/static/css/discovery.css?v=' in html
         assert "/dados/dados" not in html
         assert 'aria-current="page"' in _attrs(header, "/dados/comparar")
 

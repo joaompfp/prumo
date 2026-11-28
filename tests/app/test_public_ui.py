@@ -5,9 +5,9 @@ from app.main import SECURITY_HEADERS
 
 def test_public_html_draws_the_search_icon_locally(client):
     html = client.get("/", headers={"X-Forwarded-Prefix": "/dados"}).text
-    assert 'href="/dados/static/css/prumo.css"' in html
-    assert 'href="/dados/static/vendor/bootstrap/bootstrap-subset.css"' in html
-    assert 'href="/dados/static/images/prumo/favicon.svg"' in html
+    assert 'href="/dados/static/css/prumo.css?v=' in html
+    assert 'href="/dados/static/vendor/bootstrap/bootstrap-subset.css?v=' in html
+    assert 'href="/dados/static/images/prumo/favicon.svg?v=' in html
     assert "cdn." not in html and "googleapis" not in html
 
     assert "Procurar" in html

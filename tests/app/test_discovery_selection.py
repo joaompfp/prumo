@@ -550,7 +550,7 @@ def test_discovery_form_and_handoff_keep_the_mount_prefix(client):
     html = client.get("/pesquisa", headers={"X-Forwarded-Prefix": "/dados"}).text
     assert ('<form class="discovery-search" id="discovery-form" action="/dados/pesquisa"'
             ' method="get" aria-describedby="selecao-ajuda">') in html
-    assert '<script src="/dados/static/js/selection.js" defer></script>' in html
+    assert '<script src="/dados/static/js/selection.js?v=' in html
     opened = client.get("/pesquisa", params=[("s", HICP), ("acao", "abrir")],
                         headers={"X-Forwarded-Prefix": "/dados"}, follow_redirects=False)
     assert opened.status_code == 303
@@ -624,7 +624,7 @@ def test_selection_pages_use_only_the_local_asset_and_the_narrow_script_policy(c
 
     response = client.get("/pesquisa")
     assert response.status_code == 200
-    assert '<script src="/static/js/selection.js" defer></script>' in response.text
+    assert '<script src="/static/js/selection.js?v=' in response.text
     assert response.headers["content-security-policy"] == SCRIPT_CSP
     assert "onclick=" not in response.text and "javascript:" not in response.text
 

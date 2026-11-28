@@ -459,6 +459,7 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
                        admin_base=admin.url(request, f"/cms/{kind}/{slug}"), preview=True)
         response = preview_templates.TemplateResponse(request, template_name, context)
         response.headers["Content-Security-Policy"] = PREVIEW_CSP
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
         return response
 
     @app.api_route("/cms/{kind}/{slug}", methods=PAGE_METHODS)

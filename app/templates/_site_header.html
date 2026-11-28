@@ -2,7 +2,7 @@
 <header class="site-header">
   <div class="wrap masthead">
     <a href="{{ header_nav.home.href }}" class="brand"{% if header_nav.home.current %} aria-current="{{ header_nav.home.current }}"{% endif %}>
-      <img class="brand-icon" src="{{ asset_base|default(base) }}/static/images/prumo/favicon.svg" alt="" width="32" height="32">
+      <img class="brand-icon" src="{{ asset_base|default(base) }}{{ asset('images/prumo/favicon.svg') }}" alt="" width="32" height="32">
       <span class="brand-name">Prumo</span>
     </a>
 

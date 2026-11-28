@@ -1240,6 +1240,31 @@ class Db:
             "            AND o.kind = 'fetched' AND r.state = 'verified') ORDER BY s.id").fetchall()
         return [dict(zip(keys, r)) | {"family": _family_of(r[1])} for r in rows]
 
+    def public_sitemap_series(self) -> list[dict]:
+        """Every served primary series with the newest stored receipt behind its values.
+
+        The gates are the catalogue's own (active, primary, redistributable), and the
+        lastmod is a stored `fetched_at`, never a clock reading. The explicit
+        `kind = 'fetched'` keeps legacy rows out even when the serving switch is on.
+        """
+        rows = self.conn.execute(
+            "SELECT s.id, s.theme, MAX(o.fetched_at) FROM series s "
+            "JOIN source p ON p.id = s.source_id "
+            "JOIN served_observation o ON o.series_id = s.id AND o.kind = 'fetched' "
+            "WHERE s.active = 1 AND s.role = 'primary' AND p.redistribution_ok = 1 "
+            "GROUP BY s.id, s.theme ORDER BY s.id").fetchall()
+        return [{"id": row[0], "theme": row[1], "lastmod": row[2]} for row in rows]
+
+    def public_sitemap_derived(self) -> list[dict]:
+        """Every served calculated series with its newest stored computation time."""
+        rows = self.conn.execute(
+            "SELECT ds.key, MAX(sd.computed_at) FROM derived_series ds "
+            "JOIN series b ON b.id = ds.base_series_id "
+            "JOIN source p ON p.id = b.source_id AND p.redistribution_ok = 1 "
+            "JOIN served_derived sd ON sd.derived_key = ds.key "
+            "WHERE ds.active = 1 GROUP BY ds.key ORDER BY ds.key").fetchall()
+        return [{"key": row[0], "lastmod": row[1]} for row in rows]
+
     def public_latest_values(self, series_ids: list[str]) -> dict[str, dict]:
         """Newest served row of each requested series (id -> period/value/flag/fetched_at).
         One indexed lookup per id: the IN-list form makes SQLite evaluate the view per row and
@@ -1921,6 +1946,22 @@ class Db:
             " FROM cms_event WHERE kind = ? AND slug = ? ORDER BY id DESC",
             (kind, slug)).fetchall()
         return [_cms_event_row(row) for row in rows]
+
+    def cms_publication_times(self, kind: str) -> dict[str, str]:
+        """Slug -> the stored `published` event time for the revision now public.
+
+        A document saved after publication keeps its earlier publication time; an
+        unpublished or never-published document is absent. This is editorial history, not
+        the request clock, so it is safe as a sitemap lastmod.
+        """
+        kind = self._cms_kind(kind)
+        rows = self.conn.execute(
+            "SELECT e.slug, MAX(e.ts) FROM cms_event e "
+            "JOIN cms_document d ON d.kind = e.kind AND d.slug = e.slug "
+            "AND d.published_revision_id = e.revision_id "
+            "WHERE e.kind = ? AND e.action = 'published' GROUP BY e.slug",
+            (kind,)).fetchall()
+        return {slug: ts for slug, ts in rows}
 
     def cms_create(self, kind: str, slug: str, body_json: str, *, actor: str,
                    note: str) -> dict:

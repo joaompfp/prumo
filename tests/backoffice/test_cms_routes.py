@@ -590,6 +590,8 @@ def test_every_action_and_redirect_uses_the_admin_prefix(env):
     preview = c.get("/cms/page/precos/preview",
                     headers={"X-Forwarded-Prefix": PREFIX})
     assert preview.status_code == 200
+    assert preview.headers["x-robots-tag"] == "noindex, nofollow"
+    assert '<meta name="robots" content="noindex, nofollow">' in preview.text
     assert "/dados/admin/static/css/prumo.css" in preview.text
     assert 'href="/dados/admin/cms/page/precos"' in preview.text
     # A valid but unrelated prefix is not reflected.

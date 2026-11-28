@@ -211,7 +211,7 @@ def test_published_comparison_links_each_series_without_a_composition_form(count
 def test_links_and_assets_carry_the_mount_prefix(countries_client):
     index = countries_client.get("/comparar", headers={"X-Forwarded-Prefix": "/dados"}).text
     assert 'href="/dados/comparar/eletricidade-domestica"' in index
-    assert 'href="/dados/static/css/prumo.css"' in index
+    assert 'href="/dados/static/css/prumo.css?v=' in index
     page = countries_client.get("/comparar/eletricidade-domestica",
                                 headers={"X-Forwarded-Prefix": "/dados"}).text
     assert 'href="/dados/comparar"' in page

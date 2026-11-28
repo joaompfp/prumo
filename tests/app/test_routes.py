@@ -88,7 +88,7 @@ def test_summaries_ship_no_javascript_and_detail_pages_only_the_approved_assets(
         html = client.get(path).text
         tags = re.findall(r"<script[^>]*>", html)
         assert len(tags) == 1, path
-        assert '<script src="/static/js/selection.js" defer>' in tags[0], path
+        assert '<script src="/static/js/selection.js?v=' in tags[0], path
         assert not re.search(r"<[a-zA-Z][^>]*\son[a-z]+=", html), path
     for path in DETAIL_PAGES:
         html = client.get(path).text
@@ -108,7 +108,7 @@ def test_forwarded_prefix_prefixes_every_internal_link(client):
     html = client.get("/", headers={"X-Forwarded-Prefix": "/dados"}).text
     assert 'href="/dados/"' in html
     assert 'href="/dados/temas/economy"' in html
-    assert 'href="/dados/static/css/prumo.css"' in html
+    assert 'href="/dados/static/css/prumo.css?v=' in html
     assert 'href="/series/' not in html  # nothing left un-prefixed
 
 

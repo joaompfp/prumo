@@ -28,14 +28,21 @@ def _nav(html):
 def test_shell_loads_only_local_css_font_and_icons(env):
     c = env.client()
     html = c.get("/").text
-    assert 'href="/static/css/admin.css"' in html
-    assert 'href="/static/css/icons.css"' in html
-    assert 'href="/static/vendor/tabler/1.7.5/tabler.min.css"' in html
-    assert html.index('href="/static/vendor/tabler/1.7.5/tabler.min.css"') < \
-        html.index('href="/static/css/admin.css"') < html.index('href="/static/css/icons.css"')
-    assert 'href="/static/images/prumo/favicon.svg"' in html
+    assert 'href="/static/css/admin.css?v=' in html
+    assert 'href="/static/css/icons.css?v=' in html
+    assert 'href="/static/vendor/tabler/1.7.5/tabler.min.css?v=' in html
+    assert html.index('href="/static/vendor/tabler/1.7.5/tabler.min.css?v=') < \
+        html.index('href="/static/css/admin.css?v=') < \
+        html.index('href="/static/css/icons.css?v=')
+    assert 'href="/static/images/prumo/favicon.svg?v=' in html
     assert "<style" not in html.lower()
     assert not re.search(r'\sstyle="', html)
+    from app import assets
+
+    digest = assets.content_version("css/admin.css")
+    versioned = c.get(f"/static/css/admin.css?v={digest}")
+    assert versioned.status_code == 200
+    assert versioned.headers["cache-control"] == "public, max-age=31536000, immutable"
     assert c.get("/static/vendor/tabler/1.7.5/tabler.min.css").status_code == 200
     assert c.get("/static/css/admin.css").status_code == 200
     assert c.get("/static/css/icons.css").status_code == 200
@@ -77,7 +84,7 @@ def test_active_navigation_uses_the_path_below_the_validated_mount(env):
     assert nav.count('aria-current="page"') == 1
     assert re.search(rf'href="{PREFIX}/series"[^>]*aria-current="page"', nav)
     assert f'href="{PREFIX}/cms/home"' in nav
-    assert f'href="{PREFIX}/static/css/admin.css"' in html
+    assert f'href="{PREFIX}/static/css/admin.css?v=' in html
 
 
 def test_hostile_prefix_cannot_supply_the_public_link(env):
@@ -106,7 +113,7 @@ def test_cms_dashboard_and_editor_load_one_local_admin_script(tmp_path):
     assert dashboard.status_code == 200
     assert 'href="/cms/home"' in dashboard.text
     assert "Preparar página inicial" in dashboard.text
-    assert '<script src="/static/js/admin.js" defer></script>' in dashboard.text
+    assert '<script src="/static/js/admin.js?v=' in dashboard.text
     assert "data-filterable" in dashboard.text
 
     editor = c.get("/cms/page/precos")
@@ -115,7 +122,7 @@ def test_cms_dashboard_and_editor_load_one_local_admin_script(tmp_path):
                  'data-show-for="text"', 'data-show-for="card"', 'data-show-for="chart"'):
         assert hook in editor.text, hook
     assert "Guardar rascunho" in editor.text and "btn-primary" in editor.text
-    assert '<script src="/static/js/admin.js" defer></script>' in editor.text
+    assert '<script src="/static/js/admin.js?v=' in editor.text
     assert not re.search(r'\sstyle="', editor.text)
 
 

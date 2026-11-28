@@ -3,20 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Prumo - estatísticas oficiais com proveniência{% endblock %}</title>
-<meta name="description" content="Estatísticas oficiais de Portugal, da Europa e do mundo, cada valor ligado à publicação original e à data em que foi recolhido e verificado.">
-{% block robots %}<meta name="robots" content="index, follow">{% endblock %}
-<link rel="icon" type="image/svg+xml" href="{{ asset_base|default(base) }}/static/images/prumo/favicon.svg">
-<link rel="preload" href="{{ asset_base|default(base) }}/static/fonts/prumo/lato-regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{{ asset_base|default(base) }}/static/fonts/prumo/lato-semibold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/vendor/bootstrap/bootstrap-subset.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/fonts.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/prumo.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/bootstrap-theme.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/app-shell.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/chart-inspector.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/discovery.css">
-<link rel="stylesheet" href="{{ asset_base|default(base) }}/static/css/workspace.css">
+{% set seo_meta = meta if meta is defined and meta else default_meta %}
+<title>{% block title %}{{ seo_meta.title }}{% endblock %}</title>
+<meta name="description" content="{{ seo_meta.description }}">
+<meta name="robots" content="{{ seo_meta.robots }}">
+{% if seo_meta.canonical %}<link rel="canonical" href="{{ seo_meta.canonical }}">{% endif %}
+<meta property="og:type" content="{{ seo_meta.og_type }}">
+<meta property="og:site_name" content="Prumo">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:title" content="{{ seo_meta.title }}">
+<meta property="og:description" content="{{ seo_meta.description }}">
+{% if seo_meta.canonical %}<meta property="og:url" content="{{ seo_meta.canonical }}">{% endif %}
+<link rel="icon" type="image/svg+xml" href="{{ asset_base|default(base) }}{{ asset('images/prumo/favicon.svg') }}">
+<link rel="preload" href="{{ asset_base|default(base) }}{{ asset('fonts/prumo/lato-regular.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset_base|default(base) }}{{ asset('fonts/prumo/lato-semibold.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('vendor/bootstrap/bootstrap-subset.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/fonts.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/prumo.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/bootstrap-theme.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/app-shell.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/chart-inspector.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/discovery.css') }}">
+<link rel="stylesheet" href="{{ asset_base|default(base) }}{{ asset('css/workspace.css') }}">
 </head>
 <body>
 <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>

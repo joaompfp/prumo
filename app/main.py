@@ -13,12 +13,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
 
 from app import (
     addresses,
+    assets,
     cms_comparisons,
     cms_reads,
     cms_routes,
@@ -29,6 +29,8 @@ from app import (
     notebook_chart,
     notebook_routes,
     reads,
+    seo,
+    sitemap,
 )
 from app import home as home_page
 from app.charts import chart_legend, chart_plot, chart_svg, line_chart, sparkline, two_series_chart
@@ -50,6 +52,9 @@ SECURITY_HEADERS = {
                                "font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
+    # A rendered page can depend on publication, withdrawal and the mount prefix. It is
+    # never stored; static files set their own exact-version policy in the mount below.
+    "Cache-Control": "no-store",
 }
 # Only successful responses that actually carry a local executable asset get this; summaries,
 # errors, exports and the backoffice keep the no-script policy above. The chart bundle and the
@@ -67,7 +72,9 @@ def _templates() -> Jinja2Templates:
     env = Environment(loader=FileSystemLoader(TEMPLATES_DIR), autoescape=True)
     env.globals.update(chart=line_chart, chart_two=two_series_chart, chart_svg=chart_svg,
                        chart_plot=chart_plot, chart_legend=chart_legend,
-                       chart_js=interactive.asset_path(), selection_js="/static/js/selection.js",
+                       chart_js=interactive.asset_path(),
+                       selection_js=assets.asset_url("js/selection.js"),
+                       asset=assets.asset_url, default_meta=seo.PREVIEW_META,
                        spark=sparkline,
                        format_value=format_value, format_period=format_period,
                        format_datetime=format_datetime, format_date=format_date,
@@ -78,15 +85,23 @@ def _templates() -> Jinja2Templates:
 
 
 def _render(templates: Jinja2Templates, request: Request, name: str, context: dict,
-            status: int = 200, script: bool = False) -> HTMLResponse:
+            status: int = 200, script: bool = False,
+            meta: seo.PageMeta | None = None) -> HTMLResponse:
     base = _base(request) or navigation.root_path_base(request)
     path = navigation.request_path(request)
     nav_model = navigation.build_navigation(
         path, base, getattr(request.app.state, "notebook_label", "Caderno"))
+    if meta is None:
+        meta = seo.error_meta(status) if status >= 400 else seo.DEFAULT_META
+    elif status >= 400:
+        # An error never advertises itself as indexable, whatever the caller prepared.
+        meta = seo.noindex_meta(meta.title, meta.description)
     response = templates.TemplateResponse(request, name, {"base": base, "nav": NAV,
                                                           "nav_model": nav_model,
-                                                          "path": path, **context},
+                                                          "path": path, "meta": meta,
+                                                          **context},
                                           status_code=status)
+    response.headers["X-Robots-Tag"] = meta.robots
     if script:
         # One effective policy: the middleware setdefault leaves this explicit header alone.
         response.headers["Content-Security-Policy"] = CHART_CSP
@@ -108,7 +123,8 @@ def _csv_response(export: reads.CsvExport) -> Response:
     for line in export.footer:
         writer.writerow([line])
     return Response(content="\ufeff" + buffer.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="{export.filename}"'})
+                    headers={"Content-Disposition": f'attachment; filename="{export.filename}"',
+                             "X-Robots-Tag": "noindex, follow"})
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
@@ -117,7 +133,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     app.state.db_path = db_path or os.environ.get("PRUMO_DB_PATH") or DEFAULT_DB
     templates = _templates()
     app.state.notebook_label = notebook_text("pt").nav_label
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", assets.VersionedStaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
@@ -158,6 +174,17 @@ def create_app(db_path: str | None = None) -> FastAPI:
     def healthz():
         return {"status": "ok"}
 
+    @app.api_route("/sitemap.xml", methods=PAGE_METHODS)
+    def sitemap_xml(request: Request):
+        """One read-only snapshot; only pages that answer 200 are listed."""
+        try:
+            body = _read(request, lambda db: sitemap.render(sitemap.build(db)))
+        except ReadOnlyOpenError as exc:
+            log.error("database unusable on %s: %s", request.url.path, exc)
+            return PlainTextResponse(status_code=503,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
+        return Response(body, media_type="application/xml")
+
     # CSV routes first: `/series/{id}` would otherwise swallow the `.csv` suffix.
     @app.api_route("/series/{series_id}.csv", methods=PAGE_METHODS)
     def series_csv(request: Request, series_id: str):
@@ -165,9 +192,11 @@ def create_app(db_path: str | None = None) -> FastAPI:
             export = _read(request, lambda db: reads.series_csv(db, series_id))
         except ReadOnlyOpenError as exc:
             log.error("database unusable on %s: %s", request.url.path, exc)
-            return PlainTextResponse(status_code=503)
+            return PlainTextResponse(status_code=503,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
         if export is None:
-            return PlainTextResponse("Série não publicada.", status_code=404)
+            return PlainTextResponse("Série não publicada.", status_code=404,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
         return _csv_response(export)
 
     @app.api_route("/calculadas/{key:path}.csv", methods=PAGE_METHODS)
@@ -176,9 +205,11 @@ def create_app(db_path: str | None = None) -> FastAPI:
             export = _read(request, lambda db: reads.derived_csv(db, key))
         except ReadOnlyOpenError as exc:
             log.error("database unusable on %s: %s", request.url.path, exc)
-            return PlainTextResponse(status_code=503)
+            return PlainTextResponse(status_code=503,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
         if export is None:
-            return PlainTextResponse("Série não publicada.", status_code=404)
+            return PlainTextResponse("Série não publicada.", status_code=404,
+                                     headers={"X-Robots-Tag": "noindex, follow"})
         return _csv_response(export)
 
     @app.api_route("/", methods=PAGE_METHODS, response_class=HTMLResponse)
@@ -189,7 +220,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
         return _render(templates, request, plan.template, plan.context, status=plan.status,
-                       script=plan.script)
+                       script=plan.script,
+                       meta=seo.home_meta(plan.template, plan.context, plan.status))
 
     @app.api_route("/temas/{code}", methods=PAGE_METHODS, response_class=HTMLResponse)
     def theme(request: Request, code: str, grupo: str = "", fonte: str = "",
@@ -204,7 +236,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
             return unavailable(request, exc)
         if data is None:
             return _render(templates, request, "404.html", {}, status=404)
-        return _render(templates, request, "theme.html", {"page": data, "cms_pages": cms_pages})
+        return _render(templates, request, "theme.html", {"page": data, "cms_pages": cms_pages},
+                       meta=seo.theme_meta(data))
 
     @app.api_route("/series/{series_id}", methods=PAGE_METHODS, response_class=HTMLResponse)
     def series(request: Request, series_id: str, janela: str = "max", dia: str | None = None):
@@ -216,7 +249,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if data is None:
             return _render(templates, request, "404.html", {}, status=404)
         return _render(templates, request, "series.html", {"page": data},
-                       script=data.chart_payload is not None)
+                       script=data.chart_payload is not None, meta=seo.series_meta(data))
 
     @app.api_route("/calculadas/{key:path}", methods=PAGE_METHODS, response_class=HTMLResponse)
     def derived(request: Request, key: str):
@@ -227,7 +260,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if data is None:
             return _render(templates, request, "404.html", {}, status=404)
         return _render(templates, request, "derived.html", {"page": data},
-                       script=data.chart_payload is not None)
+                       script=data.chart_payload is not None, meta=seo.derived_meta(data))
 
     @app.api_route("/pesquisa", methods=PAGE_METHODS, response_class=HTMLResponse)
     def search(request: Request, q: str = "", tema: str = "", grupo: str = "",
@@ -292,7 +325,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         return _render(templates, request, "search.html", {
             "page": data,
             "chart_fields": discovery_selection.chart_form_params(settings),
-        }, script=bool(data.rows))
+        }, script=bool(data.rows),
+            meta=seo.search_meta(data, indexable=not request.query_params))
 
     @app.api_route("/fontes", methods=PAGE_METHODS, response_class=HTMLResponse)
     def sources(request: Request):
@@ -300,11 +334,13 @@ def create_app(db_path: str | None = None) -> FastAPI:
             data = _read(request, lambda db: reads.sources_page(db))
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
-        return _render(templates, request, "sources.html", {"page": data})
+        return _render(templates, request, "sources.html", {"page": data},
+                       meta=seo.sources_meta(data))
 
     @app.api_route("/metodologia", methods=PAGE_METHODS, response_class=HTMLResponse)
     def methodology(request: Request):
-        return _render(templates, request, "methodology.html", {})
+        return _render(templates, request, "methodology.html", {},
+                       meta=seo.methodology_meta())
 
     @app.api_route("/comparar", methods=PAGE_METHODS, response_class=HTMLResponse)
     def comparisons_index(request: Request):
@@ -312,7 +348,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
             data = _read(request, cms_comparisons.index)
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
-        return _render(templates, request, "compare_index.html", {"page": data})
+        return _render(templates, request, "compare_index.html", {"page": data},
+                       meta=seo.comparisons_meta())
 
     @app.api_route("/comparar/paises/{slug}", methods=PAGE_METHODS,
                    response_class=HTMLResponse)
@@ -336,7 +373,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if data is None:
             return _render(templates, request, "404.html", {}, status=404)
         return _render(templates, request, "cms_chart.html", {"page": data},
-                       script=data.chart_payload is not None)
+                       script=data.chart_payload is not None,
+                       meta=seo.cms_chart_meta(data, seo.chart_path(data)))
 
     cms_routes.add_routes(app, templates=templates, render=_render, unavailable=unavailable)
     notebook_routes.add_routes(app, templates=templates, render=_render, unavailable=unavailable)

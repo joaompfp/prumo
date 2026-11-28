@@ -226,7 +226,7 @@ def test_withheld_source_hides_the_pair_whole(tmp_path):
 def test_links_carry_the_mount_prefix(pairs_client):
     html = pairs_client.get("/comparar", headers={"X-Forwarded-Prefix": "/dados"}).text
     assert 'href="/dados/comparar/inflacao-e-desemprego"' in html
-    assert 'href="/dados/static/css/prumo.css"' in html
+    assert 'href="/dados/static/css/prumo.css?v=' in html
 
 
 def test_headers_and_no_javascript_on_index_and_pair(pairs_client):

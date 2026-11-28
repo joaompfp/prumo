@@ -17,13 +17,13 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import PlainTextResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import assets
 from app.charts import sparkline
 from app.formatting import format_datetime
 from backoffice import reads, replay
@@ -89,7 +89,8 @@ def _templates() -> Jinja2Templates:
     env.filters["link"] = link
     env.filters["as_json"] = as_json
     env.filters["display_time"] = format_datetime
-    env.globals.update(spark=sparkline, op=operator, display_time=format_datetime)
+    env.globals.update(spark=sparkline, op=operator, display_time=format_datetime,
+                       asset=assets.asset_url)
     return Jinja2Templates(env=env)
 
 
@@ -215,7 +216,7 @@ def create_app(db_path: Path, registry_path: Path,
     # The CMS preview renders the real public templates, which link /static/css/prumo.css.
     # The mount is behind the same admin middleware as everything else; CSP still forbids
     # scripts, so the local chart bundle cannot execute in the backoffice.
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", assets.VersionedStaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
     async def admin_access(request: Request, call_next):
