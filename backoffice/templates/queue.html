@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_report_age.html" import report_age, time %}
+{% from "_queue_summary.html" import queue_summary %}
 {% block title %}Fila de revisão - Prumo backoffice{% endblock %}
 {% block content %}
 {% set high = queue.items | selectattr("severity", "equalto", "high") | list | length %}
@@ -44,7 +45,7 @@
 <td class="sev-{{ i.severity }}">{{ op.severity(i.severity) }}</td>
 <td>{{ op.queue_kind(i.kind) }}</td>
 <td>{% if i.kind in ("lagging_series", "new_period_gap") %}<a href="{{ base }}/series/{{ i.ref | urlencode }}">{{ i.ref }}</a>{% elif i.kind in ("stale_series", "blocked_source", "quarantine") %}<a href="{{ base }}/series?source={{ i.ref | urlencode }}">{{ i.ref }}</a>{% else %}{{ i.ref }}{% endif %}</td>
-<td class="wrap">{{ op.queue_summary(i, display_time) }}</td>
+<td class="wrap">{{ queue_summary(op.queue_summary(i)) }}</td>
 <td class="wrap"><details class="bare"><summary>detalhe</summary><code>{{ i.detail | as_json }}</code></details></td>
 </tr>
 {% endfor %}

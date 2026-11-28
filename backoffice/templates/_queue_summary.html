@@ -1,0 +1,8 @@
+{% from "_report_age.html" import time %}
+{# One queue sentence: text pieces stay autoescaped, stored instants keep their exact ISO
+   value in <time datetime>. Queue detail is untrusted, so no Markup is built here. #}
+{% macro queue_summary(summary) -%}
+{%- for part in summary.parts -%}
+{%- if op.is_instant(part) -%}{{ time(part.value) }}{%- else -%}{{ part }}{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}

@@ -635,23 +635,44 @@ def _field_label(loc) -> str:
     return "campo"
 
 
+_BLOCK_MEMBERS = frozenset(
+    {"text", "heading", "hero", "themes", "verification", "sources", "card", "chart"})
+
+
 def _loc_field(kind: str, loc) -> str | None:
+    """The posted field name for one typed error location.
+
+    A discriminated block error carries the matched block model name after the block index
+    (`blocks.0.hero.actions.0.label`), so that tag is stripped before the actual control is
+    mapped. Nested lists map to the control the editor rendered for that position.
+    """
     if not loc:
         return None
-    if loc[0] == "blocks" and len(loc) >= 3:
-        index = loc[1]
-        rest = loc[2:]
-        if rest[0] == "type":
-            return f"block_type_{index}"
-        if rest[0] in ("text", "series_id", "chart_slug", "label", "eyebrow", "title",
-                       "note", "counts", "freshness", "themes"):
-            return f"block_{rest[0]}_{index}"
-        if rest[0] == "derived_key":
-            return f"block_derived_{index}"
-        if rest[0] == "actions" and len(rest) >= 3:
-            return f"block_link_href_{index}_{rest[1]}"
-        if rest[0] == "steps" and len(rest) >= 3:
-            return f"block_step_text_{index}_{rest[1]}"
+    if loc[0] != "blocks":
+        return str(loc[0])
+    index = loc[1]
+    rest = loc[2:]
+    if rest and rest[0] in _BLOCK_MEMBERS:
+        rest = rest[1:]
+    if not rest:
+        return f"block_type_{index}"
+    head = rest[0]
+    if head == "type":
+        return f"block_type_{index}"
+    if head in ("text", "series_id", "chart_slug", "label", "eyebrow", "title",
+                "note", "counts", "freshness"):
+        return f"block_{head}_{index}"
+    if head == "derived_key":
+        return f"block_derived_{index}"
+    if head == "actions" and len(rest) >= 3:
+        return f"block_link_{rest[2]}_{index}_{rest[1]}"
+    if head == "action" and len(rest) >= 2:
+        return f"block_link_{rest[1]}_{index}"
+    if head == "steps" and len(rest) >= 3:
+        return f"block_step_{rest[2]}_{index}_{rest[1]}"
+    if head == "themes":
+        position = rest[1] if len(rest) >= 3 and isinstance(rest[1], int) else 0
+        return f"block_theme_{index}_{position}"
     return str(loc[0])
 
 

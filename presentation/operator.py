@@ -11,17 +11,22 @@ from the translated label.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 RUN_STATES = {
     "verified": "verificado",
     "failed": "falhado",
     "failed-verification": "verificação falhada",
     "failed-fetch": "recolha falhada",
+    "failed-validation": "validação falhada",
     "failed-operational": "falha operacional",
     "failed-format": "formato inválido",
     "computing": "a calcular",
+    "fetched": "recolhido, por verificar",
     "running": "em curso ou interrompido",
     "pending-verification": "à espera de verificação",
     "withdrawn": "retirado",
+    "blocked-stale": "bloqueado por dados desatualizados",
     "legacy": "legado",
     "blocked": "bloqueado",
     "match": "confere",
@@ -150,55 +155,96 @@ def series_state(availability_code, stale, stale_reason_code) -> str:
     return "desatualizada" if stale else "verificada e atual"
 
 
-def _when(value, fmt) -> str:
-    return fmt(value) if value else "-"
+@dataclass(frozen=True)
+class SummaryTime:
+    """A stored instant, kept exactly as recorded for the template's `<time>` element."""
+
+    value: str
 
 
-def queue_summary(item, fmt=lambda value: value) -> str:
-    """The PT-PT sentence for one queue item; `item.detail` stays the technical receipt."""
+@dataclass(frozen=True)
+class QueueSummary:
+    """One queue sentence as ordered pieces.
+
+    A piece is either plain text, which the template autoescapes, or a `SummaryTime`, which
+    the template renders as `<time datetime="...">`. The module never builds HTML: queue
+    details carry untrusted publisher strings, so only the template owns markup.
+    """
+
+    parts: tuple[str | SummaryTime, ...]
+
+
+def is_instant(part) -> bool:
+    return isinstance(part, SummaryTime)
+
+
+def _summary(*parts) -> QueueSummary:
+    return QueueSummary(tuple(parts))
+
+
+def _at(value) -> tuple:
+    """The pieces for an instant: the exact stored value, or the caller's missing marker."""
+    return (SummaryTime(value),) if value else ("-",)
+
+
+def queue_summary(item) -> QueueSummary:
+    """The structured PT-PT sentence for one queue item.
+
+    `item.detail` stays the technical receipt, raw codes and all. Stored instants travel as
+    `SummaryTime` pieces so the template keeps their exact ISO value in `<time>` and only
+    formats the visible text.
+    """
     kind = item.kind
     detail = item.detail or {}
     if kind == "stuck_pending":
-        return (f"Verificação pendente desde {_when(detail.get('started_at'), fmt)}; "
-                f"resolver com python -m ingest verify {detail.get('run_id')}")
+        return _summary(
+            "Verificação pendente desde ", *_at(detail.get("started_at")),
+            f"; resolver com python -m ingest verify {detail.get('run_id')}")
     if kind == "scheduler_streak":
-        return (f"{detail.get('failure_streak')} tentativas consecutivas do agendador por "
-                f"verificar (último estado: {run_state(detail.get('last_attempt_state'))}, "
-                f"em {_when(detail.get('last_attempt_at'), fmt)})")
+        return _summary(
+            f"{detail.get('failure_streak')} tentativas consecutivas do agendador por "
+            f"verificar (último estado: {run_state(detail.get('last_attempt_state'))}, em ",
+            *_at(detail.get("last_attempt_at")), ")")
     if kind == "stale_series":
-        return f"{detail.get('stale')} séries ativas desatualizadas"
+        return _summary(f"{detail.get('stale')} séries ativas desatualizadas")
     if kind == "blocked_source":
-        return f"Fonte bloqueada: {blockers(detail.get('blockers'))}"
+        return _summary(f"Fonte bloqueada: {blockers(detail.get('blockers'))}")
     if kind == "fetch_failure_streak":
-        return (f"{detail.get('streak')} recolhas consecutivas falhadas "
-                f"(última execução {detail.get('last_run_id')}, em "
-                f"{_when(detail.get('last_started_at'), fmt)})")
+        return _summary(
+            f"{detail.get('streak')} recolhas consecutivas falhadas "
+            f"(última execução {detail.get('last_run_id')}, em ",
+            *_at(detail.get("last_started_at")), ")")
     if kind == "lagging_series":
-        return (f"Período mais recente {detail.get('latest_period')}: "
-                f"{detail.get('lag')} períodos de atraso "
-                f"(margem {detail.get('max_lag')})")
+        return _summary(
+            f"Período mais recente {detail.get('latest_period')}: "
+            f"{detail.get('lag')} períodos de atraso "
+            f"(margem {detail.get('max_lag')})")
     if kind == "revision_burst":
-        return f"{detail.get('revisions')} revisões numa execução"
+        return _summary(f"{detail.get('revisions')} revisões numa execução")
     if kind == "new_period_gap":
-        return (f"Execução {detail.get('run_id')} acrescentou {detail.get('n')} períodos "
-                f"entre {detail.get('first')} e {detail.get('last')}, não contíguos: "
-                f"faltam {detail.get('holes')} períodos")
+        return _summary(
+            f"Execução {detail.get('run_id')} acrescentou {detail.get('n')} períodos "
+            f"entre {detail.get('first')} e {detail.get('last')}, não contíguos: "
+            f"faltam {detail.get('holes')} períodos")
     if kind == "quarantine":
-        return (f"{detail.get('rows')} linhas em quarentena ({detail.get('reason')}) em "
-                f"{detail.get('series')} séries e {detail.get('runs')} execuções; última "
-                f"em {_when(detail.get('last_created_at'), fmt)}")
+        return _summary(
+            f"{detail.get('rows')} linhas em quarentena ({detail.get('reason')}) em "
+            f"{detail.get('series')} séries e {detail.get('runs')} execuções; última em ",
+            *_at(detail.get("last_created_at")))
     # Per-event items keep their identifiers and raw reason codes as technical detail.
     nested = detail.get("detail")
     if not isinstance(nested, dict):
         nested = {}
-    parts = []
+    parts: list[str | SummaryTime] = [f"{queue_kind(kind)} ({item.ref})"]
+    if detail.get("ts"):
+        parts.extend((" em ", SummaryTime(detail["ts"])))
+    details = []
     if nested.get("series_id"):
-        parts.append(f"série {nested['series_id']}")
+        details.append(f"série {nested['series_id']}")
     if nested.get("reason"):
-        parts.append(f"motivo {nested['reason']}")
+        details.append(f"motivo {nested['reason']}")
     if nested.get("stage"):
-        parts.append(f"etapa {nested['stage']}")
-    suffix = f": {', '.join(parts)}" if parts else ""
-    when = detail.get("ts")
-    when_text = f" em {fmt(when)}" if when else ""
-    return f"{queue_kind(kind)} ({item.ref}){when_text}{suffix}"
+        details.append(f"etapa {nested['stage']}")
+    if details:
+        parts.append(f": {', '.join(details)}")
+    return QueueSummary(tuple(parts))

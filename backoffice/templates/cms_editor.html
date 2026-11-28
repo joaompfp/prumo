@@ -203,12 +203,15 @@
 </div>
 <div class="form-grid" data-show-for="themes">
   {% set selected_themes = b.get('themes', []) if b.type == 'themes' else [] %}
+  {% set theme_codes = themes | map(attribute='code') | list %}
   {% for j in range(max_theme_refs) %}
+  {% set selected_theme = selected_themes[j] if selected_themes|length > j else '' %}
   <div class="field">
     <label class="form-label" for="block-theme-{{ i }}-{{ j }}">Tema {{ j + 1 }}</label>
     <select class="form-select" id="block-theme-{{ i }}-{{ j }}"{{ error_attrs('block-theme-' ~ i ~ '-' ~ j, error_field) }} name="block_theme_{{ i }}_{{ j }}">
       <option value="">(sem tema)</option>
-      {% for theme in themes %}<option value="{{ theme.code }}"{% if selected_themes|length > j and selected_themes[j] == theme.code %} selected{% endif %}>{{ theme.title }}</option>{% endfor %}
+      {% if selected_theme and selected_theme not in theme_codes %}<option value="{{ selected_theme }}" selected>{{ selected_theme }} (inválido)</option>{% endif %}
+      {% for theme in themes %}<option value="{{ theme.code }}"{% if selected_theme == theme.code %} selected{% endif %}>{{ theme.title }}</option>{% endfor %}
     </select>
     {{ field_error('block-theme-' ~ i ~ '-' ~ j, error_field, error) }}
   </div>

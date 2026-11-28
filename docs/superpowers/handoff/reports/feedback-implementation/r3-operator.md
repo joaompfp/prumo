@@ -128,3 +128,27 @@ and any production or authenticated visual acceptance remain separate.
   suite and the post-repair template consumers were run.
 - Human screen-reader acceptance, production Authelia behaviour and controller visual review
   remain separate.
+
+## R3 independent review fixes
+
+An independent R3 specification review found three unresolved defects in this delta. They are
+fixed in one additional commit on `b09eceb`; no other work is included.
+
+- `presentation/operator.py` now labels every dataset run state that migration 0011 accepts,
+  including `fetched`, `failed-validation` and `blocked-stale`, so those codes no longer reach
+  the operator as raw English.
+- `queue_summary` returns ordered `QueueSummary` pieces instead of a preformatted string. Stored
+  instants travel as `SummaryTime` values and `_queue_summary.html` renders each through the
+  existing `time` macro, keeping the exact ISO value in `datetime` and `title`. Text pieces stay
+  autoescaped; the module builds no `Markup` from queue detail. The technical JSON detail is
+  unchanged.
+- `cms_forms._loc_field` strips the discriminated block model tag from pydantic locations and
+  maps `actions.*.label`/`href`, `action.*`, `steps.*.label`/`text` and `themes` to the control
+  ids the editor renders (`block-link-*`, `block-step-*`, `block-theme-i-j`). A refused theme
+  submission keeps an invalid submitted code as a selected option, and typed values and the
+  stale version remain in the re-render.
+
+Tests: `tests/backoffice/test_r3_review_fixes.py` (14 passed) covers migration-0011 run-state
+coverage, structured queue instants plus their `<time>` output, and overlong-label plus
+invalid-theme recovery. `tests/backoffice` passed 364 tests after the change; `ruff check`
+passed on the changed Python files. No `app/`, `ingest/` or roadmap file changed.
