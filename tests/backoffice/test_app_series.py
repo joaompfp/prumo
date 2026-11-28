@@ -43,7 +43,7 @@ def test_list_shows_status_from_build_status(env):
     _direct_verified(db, "s1", "2024", "1.0", "2026-11-14T00:00:00+00:00", "k1")
     db.close()
     html = env.client().get("/series").text
-    assert "verified, current" in html and "never fetched" in html
+    assert "verificada e atual" in html and "nunca recolhida" in html
 
 
 def test_list_paginates_100(make_env):
@@ -51,7 +51,7 @@ def test_list_paginates_100(make_env):
     c = env.client()
     first = c.get("/series").text
     assert len(_ids(first)) == 100 and _ids(first)[0] == "x000"
-    assert "250 series" in first and "page=2" in first
+    assert "250 séries" in first and "page=2" in first
     last = c.get("/series?page=3").text
     assert _ids(last) == [f"x{i:03d}" for i in range(200, 250)]
     assert c.get("/series?page=9").status_code == 200
@@ -73,8 +73,8 @@ def test_detail_shows_exact_value_text_not_float(env):
 def test_detail_never_fetched_series_renders(env):
     r = env.client().get("/series/s1")
     assert r.status_code == 200
-    assert "never fetched" in r.text
-    assert "0 served rows" in r.text
+    assert "nunca recolhida" in r.text
+    assert "0 linhas servidas" in r.text
     assert "CC-BY-4.0" in r.text and "Fake publisher" in r.text and "NC1" in r.text
 
 
@@ -86,12 +86,12 @@ def test_detail_labels_legacy_served_rows_unverified(env):
     db.conn.execute("UPDATE setting SET value = '1' WHERE key = 'legacy_served'")
     db.close()
     html = env.client().get("/series/s1").text
-    assert "legacy only (unverified)" in html
+    assert "apenas legado, não verificada" in html
     row = re.search(r'<tr class="obs-row legacy">.*?</tr>', html, re.S)
-    assert row and "legacy, unverified" in row.group(0) and "7.5" in row.group(0)
+    assert row and "legado, não verificado" in row.group(0) and "7.5" in row.group(0)
     assert '<tr class="obs-row">' not in html  # never styled like verified data
     vint = env.client().get("/series/s1?period=2019").text
-    assert re.search(r'<tr class="vintage-row legacy">.*?legacy, unverified', vint, re.S)
+    assert re.search(r'<tr class="vintage-row legacy">.*?legado, não verificado', vint, re.S)
 
 
 def test_detail_vintages_marks_served_only_once(env):
@@ -105,7 +105,7 @@ def test_detail_vintages_marks_served_only_once(env):
     assert html.count('class="served-mark"') == 1
     served = re.search(r'<tr class="vintage-row">(?:(?!</tr>).)*served-mark.*?</tr>', html, re.S)
     assert served and f">{new}<" in served.group(0) and ">2.0<" in served.group(0)
-    assert "withdrawn" in html and f">{old}<" in html
+    assert "retirado" in html and f">{old}<" in html
 
 
 def test_detail_caps_observations_and_shows_total(env):
@@ -114,7 +114,7 @@ def test_detail_caps_observations_and_shows_total(env):
     db.close()
     html = env.client().get("/series/s1").text
     assert html.count('<tr class="obs-row">') == 200
-    assert "newest 200 of 250 served rows" in html
+    assert "mais recentes 200 de 250 linhas servidas" in html
     assert ">1949<" in html and ">1749<" not in html
 
 
@@ -170,7 +170,7 @@ Intro mentioning nothing.
 def test_inactive_series_shows_documented_reasons(env):
     (env.registry.parent / "unmapped-fake.md").write_text(UNMAPPED)
     html = env.client().get("/series/s2").text
-    assert "Why inactive" in html
+    assert "Porque está inativa" in html
     assert "unmapped-fake.md" in html
     assert "Unit conflicts" in html and "Not active" in html
     assert "duplicate of s1" in html
@@ -179,12 +179,12 @@ def test_inactive_series_shows_documented_reasons(env):
 
 def test_active_series_has_no_inactive_section(env):
     (env.registry.parent / "unmapped-fake.md").write_text(UNMAPPED)
-    assert "Why inactive" not in env.client().get("/series/s1").text
+    assert "Porque está inativa" not in env.client().get("/series/s1").text
 
 
 def test_inactive_series_without_documented_reason_says_so(env):
     html = env.client().get("/series/s2").text
-    assert "Why inactive" in html and "no reason found" in html
+    assert "Porque está inativa" in html and "não foi encontrado um motivo" in html
 
 
 def test_every_inactive_registry_series_has_a_documented_reason():

@@ -1,29 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Calculadas - Prumo backoffice{% endblock %}
+{% from "_report_age.html" import time %}
+{% block title %}Séries calculadas - Prumo backoffice{% endblock %}
 {% block content %}
 {% set stale = rows | selectattr("stale") | list | length %}
 {% set total = namespace(served=0) %}
 {% for r in rows %}{% set total.served = total.served + (r.served_values or 0) %}{% endfor %}
 <nav class="crumbs" aria-label="Caminho">
-  <a href="{{ base }}/">Início</a><i class="icon icon-chevron-right" aria-hidden="true"></i><span aria-current="page">Calculadas</span>
+  <a href="{{ base }}/">Início</a><i class="icon icon-chevron-right" aria-hidden="true"></i><span aria-current="page">Séries calculadas</span>
 </nav>
 <header class="page-head">
   <div class="page-title">
     <p class="eyebrow">Camada derivada</p>
-    <h1>Calculadas</h1>
-    <p class="page-sub">Series Prumo calculates from verified, served publisher values (the
-    <code>derived:</code> list of <code>registry/core.yaml</code>, synced to the database).
-    Every value is calculated, never published: each one carries {% include "_calc_badge.html" %}.
-    Stale means a newer verified base vintage arrived after the latest derived run that covered
-    the series, or that base data is served but no derived value is (run derive).
-    list generated {{ generated_at }} ({{ age_s }} s ago; reused for up to {{ status_ttl_s }} s).</p>
+    <h1>Séries calculadas</h1>
+    <p class="page-sub">Séries que o Prumo calcula a partir de valores publicados e verificados
+    (a lista <code>derived:</code> de <code>registry/core.yaml</code>, sincronizada para a base de
+    dados). Todos os valores são calculados, nunca publicados: cada um leva
+    {% include "_calc_badge.html" %}. Desatualizada significa que chegou uma recolha verificada
+    mais recente da série base depois da última execução que a cobriu, ou que há dados de base
+    servidos sem valor calculado (corra <code>derive</code>).
+    Lista gerada em {{ time(generated_at) }}, há {{ age_s }} s (reutilizada até {{ status_ttl_s }} s).</p>
   </div>
 </header>
 
 {% if rows %}
 <p class="status-line">
-  <span class="badge bg-secondary-lt">{{ rows | length }} séries</span>
-  <span class="badge bg-secondary-lt">{{ total.served }} valores servidos</span>
+  <span class="badge bg-secondary-lt">{{ rows | length }} série{% if rows | length != 1 %}s{% endif %}</span>
+  <span class="badge bg-secondary-lt">{{ total.served }} valor{% if total.served != 1 %}es{% endif %} servido{% if total.served != 1 %}s{% endif %}</span>
   {% if stale %}<span class="badge bg-danger-lt bad">{{ stale }} desatualizadas</span>{% else %}<span class="badge bg-success-lt good">todas atuais</span>{% endif %}
 </p>
 <div class="scroll"><table class="table table-vcenter">
@@ -31,16 +33,16 @@
 <th>Ativa</th><th class="num">Valores servidos</th><th>Estado</th><th>Último período coberto</th></tr></thead>
 <tbody>
 {% for r in rows %}
-<tr class="derived-row" id="row-{{ r.key }}">
+<tr class="derived-row" id="row-{{ r.key }}" data-state="{{ r.state or 'inactive' }}">
 <td><a href="{{ base }}/derived/{{ r.key | urlencode }}">{{ r.key }}</a> {% include "_calc_badge.html" %}{% if r.caveat_texts %} <span class="caveat-mark" title="{{ r.caveat_texts | join(' ') }}">*</span>{% endif %}</td>
-<td class="wrap">{% if r.title is not none %}{{ r.title }}{% else %}<span class="muted">no title in the catalog</span>{% endif %}</td>
+<td class="wrap">{% if r.title is not none %}{{ r.title }}{% else %}<span class="muted">sem título no catálogo</span>{% endif %}</td>
 <td class="wrap">{{ r.formula_text }}</td>
 <td><a href="{{ base }}/series/{{ r.base_series_id | urlencode }}">{{ r.base_series_id }}</a></td>
-<td>{{ r.unit_text }} <span class="muted"><code>{{ r.unit }}</code></span></td>
+<td><span class="unit-pair">{{ r.unit_text }} <span class="muted"><code>{{ r.unit }}</code></span></span></td>
 <td>{{ "sim" if r.active else "não" }}</td>
 <td class="num">{{ r.served_values }}</td>
-<td{% if r.stale or r.state == "never computed" %} class="bad"{% elif r.state == "current" %} class="good"{% endif %}>{{ r.state }}</td>
-<td>{{ r.last_covered_at or "nunca" }}</td>
+<td{% if r.stale or r.state in ("never_computed", "no_base_data") %} class="bad"{% elif r.state == "current" %} class="good"{% endif %}>{{ r.state_text }}</td>
+<td>{{ time(r.last_covered_at, "nunca") }}</td>
 </tr>
 {% endfor %}
 </tbody>
@@ -48,7 +50,7 @@
 {% else %}
 <div class="empty-state">
   <i class="icon icon-calculator" aria-hidden="true"></i>
-  <p>No derived series in the database.</p>
+  <p>Sem séries calculadas na base de dados.</p>
   <p>Uma série calculada só aparece depois de o registo <code>derived:</code> ser sincronizado.</p>
 </div>
 {% endif %}

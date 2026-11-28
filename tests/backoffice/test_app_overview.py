@@ -93,8 +93,8 @@ def test_queue_page_lists_items_by_severity(env):
     db.close()
     r = env.client().get("/queue")
     assert r.status_code == 200
-    high = r.text.index("verification_failed")
-    info = r.text.index("blocked_source")  # 'other' has licence_withheld
+    high = r.text.index("Falha de verificação")
+    info = r.text.index("Fonte bloqueada")  # 'other' has licence_withheld
     assert high < info
     assert 'class="sev-high"' in r.text and 'class="sev-info"' in r.text
 
@@ -106,7 +106,7 @@ def test_queue_counts_revision_burst_beyond_default_page_sizes(env):
         db.add_event(RECENT, "revision", run, {"series_id": "s1", "period": str(1900 + i)})
     db.close()
     r = env.client().get("/queue")
-    assert "revision_burst" in r.text and "150 revisions in one run" in r.text
+    assert "Revisões em série" in r.text and "150 revisões numa execução" in r.text
 
 
 def test_queue_shows_stuck_pending_with_remedy(env):
@@ -115,7 +115,7 @@ def test_queue_shows_stuck_pending_with_remedy(env):
     db.set_run_state(run, "pending-verification")
     db.close()
     r = env.client().get("/queue")
-    assert "stuck_pending" in r.text and f"python -m ingest verify {run}" in r.text
+    assert "Verificação parada" in r.text and f"python -m ingest verify {run}" in r.text
 
 
 EDITORIAL_POSTS = {

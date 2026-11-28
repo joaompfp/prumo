@@ -43,7 +43,7 @@ from backoffice.ttl_cache import TtlCache
 from ingest.db import Db, EditorialConflict, EditorialRefused, ReadOnlyOpenError, read_db_readonly
 from ingest.editorial_rules import MAX_SLOTS
 from ingest.registry import load_registry
-from presentation import MissingText
+from presentation import MissingText, operator
 from presentation.web import mount_prefix, prefixed
 
 log = logging.getLogger("backoffice")
@@ -89,7 +89,7 @@ def _templates() -> Jinja2Templates:
     env.filters["link"] = link
     env.filters["as_json"] = as_json
     env.filters["display_time"] = format_datetime
-    env.globals.update(spark=sparkline)
+    env.globals.update(spark=sparkline, op=operator, display_time=format_datetime)
     return Jinja2Templates(env=env)
 
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_report_age.html" import report_age, time %}
 {% block title %}{{ spec.id }} - Prumo backoffice{% endblock %}
 {% block content %}
 {% set st = d.status %}
@@ -13,9 +14,9 @@
     <h1>{{ spec.id }}</h1>
     <p class="page-sub">
       <span class="badge{% if st.availability == "legacy-unverified" %} sev-medium{% elif st.stale is not false %} bad{% else %} good{% endif %}">{{ label }}</span>
-      {% if not spec.active %}<span class="badge bg-secondary-lt muted">inactive</span>{% endif %}
-      {% if d.source.blockers %}<span class="badge sev-info">{{ d.source.blockers | join(", ") }}</span>{% endif %}
-      &middot; {{ d.total }} served rows
+      {% if not spec.active %}<span class="badge bg-secondary-lt muted">inativa</span>{% endif %}
+      {% if d.source.blockers %}<span class="badge sev-info" data-blocker="{{ d.source.blockers | join(' ') }}">{{ op.blockers(d.source.blockers) }}</span>{% endif %}
+      &middot; {{ d.total }} linhas servidas
     </p>
   </div>
 </header>
@@ -24,36 +25,36 @@
   <a href="#registo">Registo e licença</a>
   {% if not spec.active %}<a href="#inactive">Motivo de inatividade</a>{% endif %}
   <a href="#estado">Estado</a>
-  {% if d.vintages is not none %}<a href="#vintages">Vintages</a>{% endif %}
+  {% if d.vintages is not none %}<a href="#vintages">Versões do período</a>{% endif %}
   <a href="#periods">Períodos</a>
   <a href="#observacoes">Observações servidas</a>
   <a href="#evidencia">Evidência</a>
 </nav>
 
-<h2 id="registo">Registry and licence</h2>
+<h2 id="registo">Registo e licença</h2>
 <dl class="spec">
-<dt>indicator</dt><dd>{{ spec.indicator_key }} ({{ spec.role }})</dd>
-<dt>theme / geography</dt><dd>{{ spec.theme }} / {{ spec.geography }}</dd>
-<dt>frequency</dt><dd>{{ spec.frequency }}{% if spec.schedule %} (schedule {{ spec.schedule }}){% endif %}</dd>
-<dt>unit</dt><dd>{{ spec.unit }}{% if spec.multiplier is not none %} &times; {{ spec.multiplier }}{% endif %}</dd>
-{% if spec.seasonal_adjustment %}<dt>seasonal adjustment</dt><dd>{{ spec.seasonal_adjustment }}</dd>{% endif %}
-{% if spec.base_year %}<dt>base year</dt><dd>{{ spec.base_year }}</dd>{% endif %}
-<dt>decimal separator</dt><dd><code>{{ spec.decimal }}</code></dd>
-<dt>native code</dt><dd><code>{{ spec.native_code or "-" }}</code></dd>
-<dt>source URL</dt><dd>{{ spec.url | link if spec.url else "-" }}</dd>
-<dt>source</dt><dd>{{ spec.source.name }}{% if not spec.source.verifiable %} (no independent verification channel){% endif %}</dd>
-<dt>licence</dt><dd>{{ spec.source.licence }} &middot; {{ spec.source.licence_url | link }}</dd>
-<dt>attribution</dt><dd>{{ spec.source.attribution }}</dd>
-<dt>redistribution_ok</dt><dd>{{ "yes" if d.source.redistribution_ok else "no (not served publicly)" }}</dd>
+<dt>indicador</dt><dd>{{ spec.indicator_key }} ({{ spec.role }})</dd>
+<dt>tema / geografia</dt><dd>{{ spec.theme }} / {{ spec.geography }}</dd>
+<dt>frequência</dt><dd>{{ spec.frequency }}{% if spec.schedule %} (agenda {{ spec.schedule }}){% endif %}</dd>
+<dt>unidade</dt><dd>{{ spec.unit }}{% if spec.multiplier is not none %} &times; {{ spec.multiplier }}{% endif %}</dd>
+{% if spec.seasonal_adjustment %}<dt>ajustamento sazonal</dt><dd>{{ spec.seasonal_adjustment }}</dd>{% endif %}
+{% if spec.base_year %}<dt>ano base</dt><dd>{{ spec.base_year }}</dd>{% endif %}
+<dt>separador decimal</dt><dd><code>{{ spec.decimal }}</code></dd>
+<dt>código nativo</dt><dd><code>{{ spec.native_code or "-" }}</code></dd>
+<dt>URL da fonte</dt><dd>{{ spec.url | link if spec.url else "-" }}</dd>
+<dt>fonte</dt><dd>{{ spec.source.name }}{% if not spec.source.verifiable %} (sem canal de verificação independente){% endif %}</dd>
+<dt>licença</dt><dd>{{ spec.source.licence }} &middot; {{ spec.source.licence_url | link }}</dd>
+<dt>atribuição</dt><dd>{{ spec.source.attribution }}</dd>
+<dt>redistribuição permitida</dt><dd>{{ "sim" if d.source.redistribution_ok else "não (não é servida publicamente)" }}</dd>
 </dl>
 
 {% if not spec.active %}
-<h2 id="inactive">Why inactive</h2>
+<h2 id="inactive">Porque está inativa</h2>
 {% if inactive_notes %}
-<p class="note">Verbatim lines of the registry notes (registry/unmapped-*.md in git) that name
-this series, with the section they sit in.</p>
+<p class="note">Linhas verbatim das notas do registo (registry/unmapped-*.md em git) que nomeiam
+esta série, com a secção em que se encontram.</p>
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>File</th><th>Section</th><th>Line</th></tr></thead>
+<thead><tr><th>Ficheiro</th><th>Secção</th><th>Linha</th></tr></thead>
 <tbody>
 {% for n in inactive_notes %}
 <tr><td>{{ n.file }}</td><td class="wrap">{{ n.section }}</td><td class="wrap">{{ n.text }}</td></tr>
@@ -61,83 +62,83 @@ this series, with the section they sit in.</p>
 </tbody>
 </table></div>
 {% else %}
-<p class="muted">Inactive, but no reason found in registry/unmapped-*.md for this series.</p>
+<p class="muted">Inativa, mas não foi encontrado um motivo em registry/unmapped-*.md para esta série.</p>
 {% endif %}
 {% endif %}
 
-<h2 id="estado">Status</h2>
-<p class="note">From the {% include "_report_age.html" %}.</p>
+<h2 id="estado">Estado</h2>
+<p class="note">O estado vem do relatório seguinte. {{ report_age(report, report_age_s, status_ttl_s) }}</p>
 <dl class="spec">
-<dt>availability</dt><dd>{{ st.availability }}{% if st.legacy_rows %} ({{ st.legacy_rows }} legacy rows){% endif %}</dd>
-<dt>stale</dt><dd>{{ "unknown" if st.stale is none else ("yes" if st.stale else "no") }}{% if st.stale_reason %} ({{ st.stale_reason }}){% endif %}</dd>
-<dt>dataset</dt><dd>{{ st.dataset_label or "-" }}</dd>
-<dt>latest attempt</dt><dd>{{ st.latest_attempt or "-" }}{% if st.latest_attempt_state %} ({{ st.latest_attempt_state }}, input {{ st.latest_attempt_origin }}){% endif %}</dd>
-<dt>last verified</dt><dd>{{ st.last_verified or "never" }}</dd>
-<dt>last confirmed current</dt><dd>{{ st.last_confirmed_current or "never" }}</dd>
-<dt>data fetched</dt><dd>{{ st.real_data_fetched_at or "none" }}</dd>
+<dt>disponibilidade</dt><dd>{{ op.availability(st.availability) }}{% if st.legacy_rows %} ({{ st.legacy_rows }} linhas legadas){% endif %}</dd>
+<dt>desatualizada</dt><dd>{{ "desconhecido" if st.stale is none else ("sim" if st.stale else "não") }}{% if st.stale_reason %} ({{ op.stale_reason(st.stale_reason) }}){% endif %}</dd>
+<dt>conjunto de dados</dt><dd>{{ st.dataset_label or "-" }}</dd>
+<dt>última tentativa</dt><dd>{{ time(st.latest_attempt) }}{% if st.latest_attempt_state %} ({{ op.run_state(st.latest_attempt_state) }}, entrada {{ st.latest_attempt_origin }}){% endif %}</dd>
+<dt>última verificação</dt><dd>{{ time(st.last_verified, "nunca") }}</dd>
+<dt>última confirmação atual</dt><dd>{{ time(st.last_confirmed_current, "nunca") }}</dd>
+<dt>dados recolhidos</dt><dd>{{ time(st.real_data_fetched_at, "nenhum") }}</dd>
 </dl>
 
 {% if d.vintages is not none %}
-<h2 id="vintages">Vintages of {{ period }}</h2>
-<p class="note">Every stored version of this period across runs, oldest first. Only the version
-the served view returns is marked served.</p>
+<h2 id="vintages">Versões de {{ period }}</h2>
+<p class="note">Todas as versões guardadas deste período ao longo das execuções, da mais antiga
+para a mais recente. Só a versão devolvida pela vista servida está marcada como servida.</p>
 {% if d.vintages %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Run</th><th>Run state</th><th>Fetched</th><th>Value</th><th>Flag</th><th>Origin</th><th>Served</th></tr></thead>
+<thead><tr><th>Execução</th><th>Estado da execução</th><th>Recolhida</th><th>Valor</th><th>Marca</th><th>Origem</th><th>Servida</th></tr></thead>
 <tbody>
 {% for v in d.vintages %}
 <tr class="vintage-row{% if v.origin == 'legacy' %} legacy{% endif %}">
 <td class="num">{{ v.run_id }}</td>
-<td{% if v.run_state != "verified" %} class="bad"{% endif %}>{{ v.run_state }}</td>
-<td>{{ v.fetched_at }}</td><td class="value">{{ v.value_text }}</td>
+<td{% if v.run_state != "verified" %} class="bad"{% endif %}>{{ op.run_state(v.run_state) }}</td>
+<td>{{ time(v.fetched_at) }}</td><td class="value">{{ v.value_text }}</td>
 <td>{{ v.status_flag or "" }}</td>
-<td>{{ "legacy, unverified" if v.origin == "legacy" else "fetched" }}</td>
-<td>{% if v.served %}<span class="served-mark">served</span>{% endif %}</td>
+<td>{{ "legado, não verificado" if v.origin == "legacy" else "recolhido" }}</td>
+<td>{% if v.served %}<span class="served-mark">servida</span>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
 </table></div>
 {% else %}
-<p>No stored row for period <code>{{ period }}</code>.</p>
+<p>Sem linha guardada para o período <code>{{ period }}</code>.</p>
 {% endif %}
 {% endif %}
 
-<h2 id="periods">Stored periods ({{ d.periods_total }}{% if d.periods_total > d.periods | length %}, newest {{ d.periods | length }}{% endif %})</h2>
-<p class="note">Every period with any stored row, whatever its run's state (served, withdrawn,
-failed, pending, legacy) and whether or not the source may be served publicly. Click one for
-all its vintages, or type any period:</p>
+<h2 id="periods">Períodos guardados ({{ d.periods_total }}{% if d.periods_total > d.periods | length %}, mais recentes {{ d.periods | length }}{% endif %})</h2>
+<p class="note">Todos os períodos com alguma linha guardada, qualquer que seja o estado da
+execução (servida, retirada, falhada, pendente, legada) e quer a fonte possa ser servida
+publicamente ou não. Escolha um para ver todas as versões, ou escreva qualquer período:</p>
 <form method="get" action="#vintages" class="field-inline">
   <div class="field field-narrow"><label class="form-label" for="period-input">Período</label>
   <input class="form-control" id="period-input" name="period" value="{{ period }}" placeholder="ex.: 2024-03"></div>
-  <button type="submit" class="btn btn-outline-secondary"><i class="icon icon-history" aria-hidden="true"></i> Show vintages</button>
+  <button type="submit" class="btn btn-outline-secondary"><i class="icon icon-history" aria-hidden="true"></i> Ver versões</button>
 </form>
 {% if d.periods %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Period</th><th class="num">Stored rows</th><th>Served</th></tr></thead>
+<thead><tr><th>Período</th><th class="num">Linhas guardadas</th><th>Servida</th></tr></thead>
 <tbody>
 {% for p in d.periods %}
 <tr><td><a href="?period={{ p.period | urlencode }}#vintages">{{ p.period }}</a></td>
 <td class="num">{{ p.rows }}</td>
-<td{% if not p.served %} class="muted"{% endif %}>{{ "served" if p.served else "not served" }}</td></tr>
+<td{% if not p.served %} class="muted"{% endif %}>{{ "servida" if p.served else "não servida" }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">No stored rows.</p>{% endif %}
+{% else %}<p class="muted">Sem linhas guardadas.</p>{% endif %}
 
-<h2 id="observacoes">Served observations</h2>
-<p class="note">{% if d.total > d.observations | length %}newest {{ d.observations | length }} of {{ d.total }} served rows{% else %}{{ d.total }} served rows{% endif %};
-values exactly as the publisher's token. Click a period for its vintages.</p>
+<h2 id="observacoes">Observações servidas</h2>
+<p class="note">{% if d.total > d.observations | length %}mais recentes {{ d.observations | length }} de {{ d.total }} linhas servidas{% else %}{{ d.total }} linhas servidas{% endif %};
+valores exatamente como o token do publicador. Escolha um período para ver as versões.</p>
 {% if d.observations %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Period</th><th>Value</th><th>Flag</th><th>Origin</th><th>Run</th><th>Fetched</th><th>Payload sha256</th></tr></thead>
+<thead><tr><th>Período</th><th>Valor</th><th>Marca</th><th>Origem</th><th>Execução</th><th>Recolhida</th><th>sha256 do payload</th></tr></thead>
 <tbody>
 {% for o in d.observations %}
 <tr class="obs-row{% if o.origin == 'legacy' %} legacy{% endif %}">
 <td><a href="?period={{ o.period | urlencode }}#vintages">{{ o.period }}</a></td>
 <td class="value">{{ o.value_text }}</td>
 <td>{{ o.status_flag or "" }}</td>
-<td>{{ "legacy, unverified" if o.origin == "legacy" else "fetched, verified" }}</td>
-<td class="num">{{ o.run_id }}</td><td>{{ o.fetched_at }}</td>
+<td>{{ "legado, não verificado" if o.origin == "legacy" else "recolhido, verificado" }}</td>
+<td class="num">{{ o.run_id }}</td><td>{{ time(o.fetched_at) }}</td>
 <td class="mono">{{ o.raw_sha or "-" }}</td>
 </tr>
 {% endfor %}
@@ -147,45 +148,45 @@ values exactly as the publisher's token. Click a period for its vintages.</p>
 
 <div class="section-head"><h2 id="evidencia">Evidência</h2><p class="section-note">Tentativas, verificações e quarentena desta série.</p></div>
 
-<h3>Raw fetches ({{ d.raw_fetches | length }})</h3>
+<h3>Recolhas em bruto ({{ d.raw_fetches | length }})</h3>
 {% if d.raw_fetches %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Fetched</th><th>Run</th><th>HTTP</th><th>sha256</th><th>URL</th></tr></thead>
+<thead><tr><th>Recolhida</th><th>Execução</th><th>HTTP</th><th>sha256</th><th>URL</th></tr></thead>
 <tbody>
 {% for f in d.raw_fetches %}
-<tr><td>{{ f.fetched_at }}</td><td class="num">{{ f.run_id }}</td><td>{{ f.http_status }}</td>
+<tr><td>{{ time(f.fetched_at) }}</td><td class="num">{{ f.run_id }}</td><td>{{ f.http_status }}</td>
 <td class="mono">{{ f.sha256 }}</td><td class="wrap">{{ f.url | link }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">None.</p>{% endif %}
+{% else %}<p class="muted">Nenhuma.</p>{% endif %}
 
-<h3>Verification items ({{ d.items | length }}{% if d.items | length >= cap %}, newest {{ cap }}{% endif %})</h3>
+<h3>Itens de verificação ({{ d.items | length }}{% if d.items | length >= cap %}, mais recentes {{ cap }}{% endif %})</h3>
 {% if d.items %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Item</th><th>Run</th><th>Verified at</th><th>Period</th><th>Expected</th><th>Observed</th>
-<th>Match</th><th>Reason drawn</th><th>Evidence</th></tr></thead>
+<thead><tr><th>Item</th><th>Execução</th><th>Verificado em</th><th>Período</th><th>Esperado</th><th>Observado</th>
+<th>Correspondência</th><th>Motivo</th><th>Evidência</th></tr></thead>
 <tbody>
 {% for i in d.items %}
-<tr><td class="num"><a href="{{ base }}/verification/item/{{ i.item_id }}">{{ i.item_id }}</a></td><td class="num">{{ i.run_id }}</td><td>{{ i.created_at }}</td>
+<tr><td class="num"><a href="{{ base }}/verification/item/{{ i.item_id }}">{{ i.item_id }}</a></td><td class="num">{{ i.run_id }}</td><td>{{ time(i.created_at) }}</td>
 <td>{{ i.period }}</td><td class="value">{{ i.expected_text }}</td><td class="value">{{ i.observed_text }}</td>
-<td class="{{ 'good' if i.match else 'bad' }}">{{ "match" if i.match else "MISMATCH" }}</td>
+<td class="{{ 'good' if i.match else 'bad' }}">{{ "confere" if i.match else "NÃO CONFERE" }}</td>
 <td>{{ i.reason or "" }}</td><td class="wrap">{{ i.evidence_url | link }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">None.</p>{% endif %}
+{% else %}<p class="muted">Nenhum.</p>{% endif %}
 
-<h3>Quarantine ({{ d.quarantine | length }}{% if d.quarantine | length >= cap %}, newest {{ cap }}{% endif %})</h3>
+<h3>Quarentena ({{ d.quarantine | length }}{% if d.quarantine | length >= cap %}, mais recentes {{ cap }}{% endif %})</h3>
 {% if d.quarantine %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Created</th><th>Run</th><th>Period</th><th>Raw value</th><th>Reason</th></tr></thead>
+<thead><tr><th>Criada</th><th>Execução</th><th>Período</th><th>Valor em bruto</th><th>Motivo</th></tr></thead>
 <tbody>
 {% for q in d.quarantine %}
-<tr><td>{{ q.created_at }}</td><td class="num">{{ q.run_id }}</td><td>{{ q.period }}</td>
+<tr><td>{{ time(q.created_at) }}</td><td class="num">{{ q.run_id }}</td><td>{{ q.period }}</td>
 <td class="value wrap">{{ q.raw_value }}</td><td>{{ q.reason }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">None.</p>{% endif %}
+{% else %}<p class="muted">Nenhuma.</p>{% endif %}
 {% endblock %}

@@ -2,6 +2,15 @@
    geography and source, so the operator sees the statistical identity and the range actually
    covered, not just an opaque registry id. A selected value that is no longer eligible stays
    visible and selected: saving a draft must not silently replace a withheld reference. #}
+{% macro error_attrs(field, error_field) -%}
+{%- if error_field is defined and error_field == field %} aria-invalid="true" aria-describedby="{{ field }}-error"{% endif -%}
+{%- endmacro %}
+{% macro field_error(field, error_field, error=None) -%}
+{%- if error_field is defined and error_field == field %}<p class="field-error" id="{{ field }}-error"><i class="icon icon-warning" aria-hidden="true"></i> {{ error or "Corrija este campo." }}</p>{% endif -%}
+{%- endmacro %}
+{% macro autofocus(field, error_field) -%}
+{%- if error_field is defined and error_field == field %} autofocus{% endif -%}
+{%- endmacro %}
 {% macro series_options(choices, selected=None, blank=None) %}
 {%- if blank %}<option value="">{{ blank }}</option>{% endif %}
 {%- set found = namespace(value=false) %}
@@ -38,7 +47,7 @@
 
 {# Six ordered series slots with an optional explicit axis beside each one. The axis is
    empty for automatic allocation; the parser accepts either all selected axes or none. #}
-{% macro chart_series_fields(prefix, doc, choices) %}
+{% macro chart_series_fields(prefix, doc, choices, error_field=None, error=None) %}
 {%- set series_names = ["series_a", "series_b", "series_extra_0", "series_extra_1",
                         "series_extra_2", "series_extra_3"] %}
 {%- set series_labels = ["Série A (obrigatória)", "Série B (opcional)", "Série C (opcional)",
@@ -71,21 +80,23 @@ não se editam aqui.</p>
 <div class="form-grid">
   <div class="field">
     <label class="form-label" for="{{ prefix }}-series-{{ slot }}">{{ series_labels[slot] }}</label>
-    <select class="form-select" id="{{ prefix }}-series-{{ slot }}" name="{{ series_names[slot] }}"
-     {% if slot == 0 %}required{% endif %} data-filterable
+    <select class="form-select" id="{{ prefix }}-series-{{ slot }}"{{ error_attrs(prefix ~ "-series-" ~ slot, error_field) }} name="{{ series_names[slot] }}"
+     {% if slot == 0 %}required{% endif %}{{ autofocus(prefix ~ "-series-" ~ slot, error_field) }} data-filterable
      data-filter-label="Filtrar séries: {{ series_short[slot] }}">
       {{ series_options(choices, series_values[slot], blank_labels[slot]) }}
     </select>
+    {{ field_error(prefix ~ "-series-" ~ slot, error_field, error) }}
     {% if current.choice %}<span class="form-hint">Identidade canónica: {{ current.choice.option_label }}</span>{% endif %}
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-axis-{{ slot }}">Eixo da {{ series_short[slot] }}</label>
-    <select class="form-select" id="{{ prefix }}-axis-{{ slot }}" name="axis_{{ slot }}">
+    <select class="form-select" id="{{ prefix }}-axis-{{ slot }}"{{ error_attrs(prefix ~ "-axis-" ~ slot, error_field) }} name="axis_{{ slot }}">
       <option value="">Automático</option>
       <option value="0"{% if axis_value|string == "0" %} selected{% endif %}>Eixo 0 (esquerdo)</option>
       <option value="1"{% if axis_value|string == "1" %} selected{% endif %}>Eixo 1 (direito)</option>
       {% if axis_value|string not in ("", "0", "1") %}<option value="{{ axis_value }}" selected>valor inválido: {{ axis_value }}</option>{% endif %}
     </select>
+    {{ field_error(prefix ~ "-axis-" ~ slot, error_field, error) }}
     {% if slot == 0 %}<span class="form-hint">Vazio em todas as séries selecionadas = repartição
     automática. Para fixar os eixos, indique 0 ou 1 em cada série selecionada.</span>{% endif %}
   </div>
@@ -96,7 +107,7 @@ não se editam aqui.</p>
 
 {# Window, scale, approved transformations and the public comparison category. Empty
    frequency/transform/base/category are posted as empty values and parsed as absent. #}
-{% macro chart_analysis_fields(prefix, doc, windows, scales) %}
+{% macro chart_analysis_fields(prefix, doc, windows, scales, error_field=None, error=None) %}
 {%- set window_labels = {"max": "Máximo", "1y": "1 ano", "5y": "5 anos", "10y": "10 anos"} %}
 {%- set scale_labels = {"single": "Escala única", "dual": "Dois eixos"} %}
 {%- set window_value = doc.window or "" %}
@@ -111,71 +122,79 @@ não se editam aqui.</p>
 <div class="form-grid chart-analysis-grid">
   <div class="field">
     <label class="form-label" for="{{ prefix }}-window">Janela</label>
-    <select class="form-select" id="{{ prefix }}-window" name="window">
+    <select class="form-select" id="{{ prefix }}-window"{{ error_attrs(prefix ~ "-window", error_field) }} name="window">
     {% for w in windows %}<option value="{{ w }}"{% if window_value == w %} selected{% endif %}>{{ window_labels.get(w, w) }}</option>{% endfor %}
     </select>
+    {{ field_error(prefix ~ "-window", error_field, error) }}
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-scale">Escala</label>
-    <select class="form-select" id="{{ prefix }}-scale" name="scale">
+    <select class="form-select" id="{{ prefix }}-scale"{{ error_attrs(prefix ~ "-scale", error_field) }} name="scale">
     {% for s in scales %}<option value="{{ s }}"{% if scale_value == s %} selected{% endif %}>{{ scale_labels.get(s, s) }}</option>{% endfor %}
     </select>
+    {{ field_error(prefix ~ "-scale", error_field, error) }}
     <span class="form-hint">Os eixos explícitos exigem dois eixos; sem atribuições, a
     repartição é automática.</span>
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-derived">Série calculada (opcional)</label>
-    <select class="form-select" id="{{ prefix }}-derived" name="derived_key"
+    <select class="form-select" id="{{ prefix }}-derived"{{ error_attrs(prefix ~ "-derived", error_field) }} name="derived_key"
      data-filterable data-filter-label="Filtrar séries calculadas">
       {{ derived_options(choices, derived_value, "sem série calculada") }}
     </select>
+    {{ field_error(prefix ~ "-derived", error_field, error) }}
     <span class="form-hint">Só pode acompanhar uma única série selecionada e mantém a
     definição de série única: não combine com categoria, eixos, frequência anual ou
     transformação.</span>
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-frequency">Frequência</label>
-    <select class="form-select" id="{{ prefix }}-frequency" name="frequency">
+    <select class="form-select" id="{{ prefix }}-frequency"{{ error_attrs(prefix ~ "-frequency", error_field) }} name="frequency">
       <option value="">Automático (original)</option>
       <option value="original"{% if frequency_value == "original" %} selected{% endif %}>Original de cada série</option>
       <option value="annual"{% if frequency_value == "annual" %} selected{% endif %}>Anual (harmonização revista)</option>
       {% if frequency_value not in ("", "original", "annual") %}<option value="{{ frequency_value }}" selected>valor inválido: {{ frequency_value }}</option>{% endif %}
     </select>
+    {{ field_error(prefix ~ "-frequency", error_field, error) }}
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-transform">Transformação</label>
-    <select class="form-select" id="{{ prefix }}-transform" name="transform">
+    <select class="form-select" id="{{ prefix }}-transform"{{ error_attrs(prefix ~ "-transform", error_field) }} name="transform">
       <option value="">Sem transformação</option>
       <option value="original"{% if transform_value == "original" %} selected{% endif %}>Original</option>
       <option value="base100"{% if transform_value == "base100" %} selected{% endif %}>Base 100</option>
       <option value="pp"{% if transform_value == "pp" %} selected{% endif %}>Pontos percentuais (p.p.)</option>
       {% if transform_value not in ("", "original", "base100", "pp") %}<option value="{{ transform_value }}" selected>valor inválido: {{ transform_value }}</option>{% endif %}
     </select>
+    {{ field_error(prefix ~ "-transform", error_field, error) }}
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-base">Ano base (opcional)</label>
-    <input class="form-control" id="{{ prefix }}-base" type="text" name="base" inputmode="numeric"
+    <input class="form-control" id="{{ prefix }}-base"{{ error_attrs(prefix ~ "-base", error_field) }} type="text" name="base" inputmode="numeric"
      pattern="[0-9]{4}" maxlength="4" size="6" placeholder="2019" value="{{ base_value }}">
+    {{ field_error(prefix ~ "-base", error_field, error) }}
     <span class="form-hint">Quatro dígitos. Só se aplica às transformações base 100 ou pontos
     percentuais; nas restantes deixe vazio.</span>
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-group">Categoria de comparação</label>
-    <select class="form-select" id="{{ prefix }}-group" name="comparison_group">
+    <select class="form-select" id="{{ prefix }}-group"{{ error_attrs(prefix ~ "-group", error_field) }} name="comparison_group">
       <option value="">Sem categoria (só biblioteca interna)</option>
       <option value="portugal"{% if group_value == "portugal" %} selected{% endif %}>Portugal (Comparações)</option>
       <option value="countries"{% if group_value == "countries" %} selected{% endif %}>Países (Comparações)</option>
       <option value="general"{% if group_value == "general" %} selected{% endif %}>Geral (Comparações)</option>
       {% if group_value not in ("", "portugal", "countries", "general") %}<option value="{{ group_value }}" selected>valor inválido: {{ group_value }}</option>{% endif %}
     </select>
+    {{ field_error(prefix ~ "-group", error_field, error) }}
     <span class="form-hint">A categoria publicada decide onde o gráfico aparece na página
     pública Comparações. Sem categoria, fica apenas na biblioteca interna.</span>
   </div>
   <div class="field">
     <label class="form-label" for="{{ prefix }}-day">Dia UTC (opcional)</label>
-    <input class="form-control" id="{{ prefix }}-day" type="date" name="day" value="{{ doc.day or '' }}">
+    <input class="form-control" id="{{ prefix }}-day"{{ error_attrs(prefix ~ "-day", error_field) }} type="date" name="day" value="{{ doc.day or '' }}">
     <span class="form-hint">AAAA-MM-DD; só para séries de 15 minutos, como a E-REDES.
     Não se combine com frequência anual ou transformação.</span>
+    {{ field_error(prefix ~ "-day", error_field, error) }}
   </div>
 </div>
 <p class="fieldset-note">A frequência anual e as transformações base 100 e pontos percentuais

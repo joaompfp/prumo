@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_report_age.html" import time %}
 {% block title %}Séries - Prumo backoffice{% endblock %}
 {% block content %}
 <nav class="crumbs" aria-label="Caminho">
@@ -52,7 +53,7 @@
   <a class="btn btn-ghost-secondary" href="{{ base }}/series"><i class="icon icon-close" aria-hidden="true"></i> Limpar</a>
 </form>
 
-<p class="status-line"><span class="badge bg-secondary-lt">{{ total }} series</span>{% if total %}<span class="muted">página {{ page }} de {{ pages }}</span>{% endif %}</p>
+<p class="status-line"><span class="badge bg-secondary-lt">{{ total }} séries</span>{% if total %}<span class="muted">página {{ page }} de {{ pages }}</span>{% endif %}</p>
 
 {% if rows %}
 <div class="scroll"><table class="table table-vcenter cms-table">
@@ -66,8 +67,8 @@
 <td data-label="Freq.">{{ s.frequency }}</td><td class="wrap" data-label="Unidade">{{ s.unit }}</td>
 <td data-label="Ativa">{{ "sim" if s.active else "não" }}</td>
 <td data-label="Estado"{% if st.availability == "legacy-unverified" %} class="sev-medium"{% elif st.stale is not false and s.active %} class="bad"{% endif %}>{{ label }}</td>
-<td data-label="Última confirmação atual">{{ st.last_confirmed_current or "nunca" }}</td>
-<td data-label="Última tentativa">{{ st.latest_attempt or "-" }}{% if st.latest_attempt_state %} ({{ st.latest_attempt_state }}){% endif %}</td>
+<td data-label="Última confirmação atual">{{ time(st.last_confirmed_current, "nunca") }}</td>
+<td data-label="Última tentativa">{{ time(st.latest_attempt) }}{% if st.latest_attempt_state %} ({{ op.run_state(st.latest_attempt_state) }}){% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>

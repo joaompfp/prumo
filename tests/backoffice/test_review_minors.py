@@ -34,12 +34,14 @@ def test_queue_and_overview_show_the_cached_report_age(env):
     clock = [NOW]
     c = TestClient(create_app(env.db_path, env.registry, now=lambda: clock[0],
                               monotonic=lambda: 0.0), base_url="http://localhost")
-    assert "(0 s ago" in c.get("/").text
+    assert "Relatório de estado gerado em" in c.get("/").text
     clock[0] = NOW + timedelta(seconds=20)
     for page in ("/", "/queue"):
         html = c.get(page).text
-        assert f"status report generated {NOW.isoformat()} (20 s ago" in html, page
-    assert f"Derived at read time ({clock[0].isoformat()})" in c.get("/queue").text
+        assert f'<time datetime="{NOW.isoformat()}"' in html, page
+        assert "há 20 s" in html and "reutilizado até 30 s" in html, page
+    assert "Calculada no pedido em" in c.get("/queue").text
+    assert f'<time datetime="{clock[0].isoformat()}"' in c.get("/queue").text
 
 
 # --- Minor 6 ---------------------------------------------------------------------------------
@@ -53,10 +55,10 @@ def test_every_stored_period_links_to_its_vintages_with_its_state(env):
     html = env.client().get("/series/s1").text
     periods = re.search(r'<h2 id="periods">.*?</table>', html, re.S).group(0)
     assert 'href="?period=2023#vintages"' in periods  # withdrawn only: not in served rows
-    assert re.search(r"2023</a></td>\s*<td[^>]*>1</td>\s*<td[^>]*>not served", periods)
-    assert re.search(r"2022</a></td>\s*<td[^>]*>1</td>\s*<td[^>]*>served", periods)
+    assert re.search(r"2023</a></td>\s*<td[^>]*>1</td>\s*<td[^>]*>não servida", periods)
+    assert re.search(r"2022</a></td>\s*<td[^>]*>1</td>\s*<td[^>]*>servida", periods)
     vint = env.client().get("/series/s1?period=2023").text
-    assert "withdrawn" in vint
+    assert "retirado" in vint
 
 
 def test_licence_withheld_series_periods_are_reachable(env):
@@ -75,7 +77,7 @@ def test_licence_withheld_series_periods_are_reachable(env):
 
 def test_period_box_is_shown_even_without_stored_rows(env):
     html = env.client().get("/series/s1").text
-    assert 'name="period"' in html and "No stored rows" in html
+    assert 'name="period"' in html and "Sem linhas guardadas." in html
 
 
 # --- Minor 7 ---------------------------------------------------------------------------------

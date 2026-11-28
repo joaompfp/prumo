@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "cms_macros.html" import series_options, derived_options, chart_options,
-  chart_series_fields, chart_analysis_fields %}
+  chart_series_fields, chart_analysis_fields, error_attrs, field_error, autofocus %}
 {% block title %}CMS: páginas e gráficos - Prumo backoffice{% endblock %}
 {% block content %}
 {% set home_doc = home if home is defined and home else none %}
@@ -16,20 +16,22 @@
     Um rascunho não altera o que está em direto até ser publicado.</p>
   </div>
 </header>
-{% if error %}<div class="alert alert-danger" role="alert"><p>{{ error }}</p></div>{% endif %}
+{% if error %}<div class="alert alert-danger" role="alert"><p>{{ error }}</p>
+{% if error_tech %}<details class="technical"><summary>Detalhe técnico</summary><code>{{ error_tech }}</code></details>{% endif %}
+</div>{% endif %}
 
-<div class="jump" aria-label="Secções desta página">
-  <a class="btn btn-outline-secondary btn-sm" href="{{ base }}/cms#comparacoes">Comparações</a>
-  <a class="btn btn-outline-secondary btn-sm" href="{{ base }}/cms#paginas">Páginas</a>
-  <a class="btn btn-outline-secondary btn-sm" href="{{ base }}/cms#graficos">Gráficos</a>
-</div>
+<nav class="jump" aria-label="Secções desta página">
+  <a href="{{ base }}/cms#comparacoes">Comparações</a>
+  <a href="{{ base }}/cms#paginas">Páginas</a>
+  <a href="{{ base }}/cms#graficos">Gráficos</a>
+</nav>
 
 <section class="card home-panel" aria-labelledby="home-title">
   <div class="card-body">
     <div class="home-copy">
-      <p class="eyebrow">Página inicial</p>
+      <p class="eyebrow">Página inicial pública</p>
       {% if home_doc %}
-      <h2 id="home-title">{{ home_doc.title or "Página inicial" }}</h2>
+      <h2 id="home-title">{{ home_doc.title or "Página inicial pública" }}</h2>
       <p class="status-line">
         {% if home_doc.published %}<span class="badge bg-success-lt good"><i class="icon icon-check" aria-hidden="true"></i> Publicada</span>
         {% elif home_doc.published_once %}<span class="badge bg-danger-lt bad">Despublicada</span>
@@ -38,19 +40,19 @@
         {% if home_doc.published %}
         <span class="muted">O CMS gere o que aparece em <code>/</code>.</span>
         {% elif home_doc.published_once %}
-        <span class="muted">A página inicial está por publicar: <code>/</code> mostra o estado neutro até nova publicação.</span>
+        <span class="muted">A página inicial pública está por publicar: <code>/</code> mostra o estado neutro até nova publicação.</span>
         {% else %}
         <span class="muted">Ainda não publicada: o site mantém a página inicial antiga até à primeira publicação.</span>
         {% endif %}
       </p>
       {% else %}
-      <h2 id="home-title">Página inicial ainda não preparada</h2>
+      <h2 id="home-title">Página inicial pública ainda não preparada</h2>
       <p class="quiet">Enquanto não houver publicação do CMS, o site mantém a página inicial antiga.
       Preparar cria um rascunho privado com a página atual completa, sem alterar o que está em
       direto.</p>
       {% endif %}
     </div>
-    <a class="btn btn-primary" href="{{ base }}/cms/home"><i class="icon icon-home" aria-hidden="true"></i> {% if home_doc %}Gerir página inicial{% else %}Preparar página inicial{% endif %}</a>
+    <a class="btn btn-primary" href="{{ base }}/cms/home"><i class="icon icon-home" aria-hidden="true"></i> {% if home_doc %}Gerir página inicial pública{% else %}Preparar página inicial pública{% endif %}</a>
   </div>
 </section>
 
@@ -90,7 +92,6 @@
 
 <div class="section-head">
   <h2 id="paginas">Páginas</h2>
-  <p class="section-note"><a class="btn btn-sm btn-outline-secondary" href="#nova-pagina"><i class="icon icon-plus" aria-hidden="true"></i> Criar página</a></p>
 </div>
 {% if pages %}
 <div class="scroll"><table class="table table-vcenter cms-table">
@@ -118,39 +119,44 @@
 <div class="empty-state">
   <i class="icon icon-page" aria-hidden="true"></i>
   <p>Ainda não há páginas CMS.</p>
-  <p><a href="#nova-pagina">Criar a primeira página</a></p>
 </div>
 {% endif %}
 
-<details class="disclosure" id="nova-pagina">
+<details class="disclosure" id="nova-pagina"{% if error_anchor == 'nova-pagina' %} open{% endif %}>
 <summary><i class="icon icon-plus" aria-hidden="true"></i> Criar página</summary>
 <form method="post" action="{{ base }}/cms/new">
 <input type="hidden" name="kind" value="page">
 <div class="form-grid">
   <div class="field">
     <label class="form-label" for="new-page-slug">Slug</label>
-    <input class="form-control" id="new-page-slug" type="text" name="slug" required maxlength="{{ max_slug }}" size="30"
+    <input class="form-control" id="new-page-slug"{{ error_attrs('new-page-slug', error_field) }} type="text" name="slug" required maxlength="{{ max_slug }}" size="30"
      value="{{ values.get('slug', '') if values.get('kind') == 'page' else '' }}">
+    {{ field_error('new-page-slug', error_field, error) }}
     <span class="form-hint">Minúsculas e hífenes; imutável depois de criado.</span>
   </div>
   <div class="field">
     <label class="form-label" for="new-page-title">Título</label>
-    <input class="form-control" id="new-page-title" type="text" name="title" required maxlength="{{ max_title }}" size="60"
+    <input class="form-control" id="new-page-title"{{ error_attrs('new-page-title', error_field) }} type="text" name="title" required maxlength="{{ max_title }}" size="60"{{ autofocus('new-page-title', error_field) }}
      value="{{ values.get('title', '') if values.get('kind') == 'page' else '' }}">
+    {{ field_error('new-page-title', error_field, error) }}
   </div>
   <div class="field span-2">
     <label class="form-label" for="new-page-intro">Introdução (opcional)</label>
-    <textarea class="form-control" id="new-page-intro" name="introduction" maxlength="{{ max_text }}" rows="4" cols="70">{{ values.get('introduction', '') if values.get('kind') == 'page' else '' }}</textarea>
+    <textarea class="form-control" id="new-page-intro"{{ error_attrs('new-page-intro', error_field) }} name="introduction" maxlength="{{ max_text }}" rows="4" cols="70">{{ values.get('introduction', '') if values.get('kind') == 'page' else '' }}</textarea>
+    {{ field_error('new-page-intro', error_field, error) }}
   </div>
   <div class="field">
     <label class="form-label" for="new-page-section">Secção</label>
-    <select class="form-select" id="new-page-section" name="section">
+    <select class="form-select" id="new-page-section"{{ error_attrs('new-page-section', error_field) }} name="section">
     {% for s in sections %}<option value="{{ s }}"{% if values.get('kind') == 'page' and values.get('section') == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
     </select>
+    {{ field_error('new-page-section', error_field, error) }}
   </div>
   <div class="field">
     <label class="form-label" for="new-page-note">Motivo (obrigatório)</label>
-    <input class="form-control" id="new-page-note" type="text" name="note" required maxlength="{{ max_text }}" size="50">
+    <input class="form-control" id="new-page-note"{{ error_attrs('new-page-note', error_field) }} type="text" name="note" required maxlength="{{ max_text }}" size="50"
+     value="{{ values.get('note', '') if values.get('kind') == 'page' else '' }}">
+    {{ field_error('new-page-note', error_field, error) }}
   </div>
 </div>
 <div class="button-row"><button type="submit" class="btn btn-primary"><i class="icon icon-plus" aria-hidden="true"></i> Criar página</button></div>
@@ -159,7 +165,6 @@
 
 <div class="section-head">
   <h2 id="graficos">Gráficos</h2>
-  <p class="section-note"><a class="btn btn-sm btn-outline-secondary" href="#novo-grafico"><i class="icon icon-plus" aria-hidden="true"></i> Criar gráfico</a></p>
 </div>
 {% if charts %}
 <div class="scroll"><table class="table table-vcenter cms-table">
@@ -185,11 +190,10 @@
 <div class="empty-state">
   <i class="icon icon-bar-chart" aria-hidden="true"></i>
   <p>Ainda não há gráficos CMS.</p>
-  <p><a href="#novo-grafico">Criar o primeiro gráfico</a></p>
 </div>
 {% endif %}
 
-<details class="disclosure" id="novo-grafico">
+<details class="disclosure" id="novo-grafico"{% if error_anchor == 'novo-grafico' %} open{% endif %}>
 <summary><i class="icon icon-plus" aria-hidden="true"></i> Criar gráfico</summary>
 <form method="post" action="{{ base }}/cms/new">
 <input type="hidden" name="kind" value="chart">
@@ -198,29 +202,34 @@
 <div class="form-grid">
   <div class="field">
     <label class="form-label" for="new-chart-slug">Slug</label>
-    <input class="form-control" id="new-chart-slug" type="text" name="slug" required maxlength="{{ max_slug }}" size="30"
+    <input class="form-control" id="new-chart-slug"{{ error_attrs('new-chart-slug', error_field) }} type="text" name="slug" required maxlength="{{ max_slug }}" size="30"
      value="{{ values.get('slug', '') if values.get('kind') == 'chart' else '' }}">
+    {{ field_error('new-chart-slug', error_field, error) }}
     <span class="form-hint">Minúsculas e hífenes; imutável depois de criado.</span>
   </div>
   <div class="field">
     <label class="form-label" for="new-chart-title">Título</label>
-    <input class="form-control" id="new-chart-title" type="text" name="title" required maxlength="{{ max_title }}" size="60"
+    <input class="form-control" id="new-chart-title"{{ error_attrs('new-chart-title', error_field) }} type="text" name="title" required maxlength="{{ max_title }}" size="60"{{ autofocus('new-chart-title', error_field) }}
      value="{{ values.get('title', '') if values.get('kind') == 'chart' else '' }}">
+    {{ field_error('new-chart-title', error_field, error) }}
   </div>
   <div class="field span-2">
     <label class="form-label" for="new-chart-note">Nota editorial</label>
-    <textarea class="form-control" id="new-chart-note" name="note_text" maxlength="{{ max_text }}" rows="3" cols="70">{{ values.get('note_text', '') if values.get('kind') == 'chart' else '' }}</textarea>
+    <textarea class="form-control" id="new-chart-note"{{ error_attrs('new-chart-note', error_field) }} name="note_text" maxlength="{{ max_text }}" rows="3" cols="70">{{ values.get('note_text', '') if values.get('kind') == 'chart' else '' }}</textarea>
+    {{ field_error('new-chart-note', error_field, error) }}
   </div>
 </div>
 </fieldset>
-{{ chart_series_fields("new-chart", chart_doc, choices) }}
-{{ chart_analysis_fields("new-chart", chart_doc, windows, scales) }}
+{{ chart_series_fields("new-chart", chart_doc, choices, error_field, error) }}
+{{ chart_analysis_fields("new-chart", chart_doc, windows, scales, error_field, error) }}
 <fieldset>
 <legend>Registo</legend>
 <div class="form-grid">
   <div class="field span-2">
     <label class="form-label" for="new-chart-reason">Motivo (obrigatório)</label>
-    <input class="form-control" id="new-chart-reason" type="text" name="note" required maxlength="{{ max_text }}" size="50">
+    <input class="form-control" id="new-chart-reason"{{ error_attrs('new-chart-reason', error_field) }} type="text" name="note" required maxlength="{{ max_text }}" size="50"
+     value="{{ values.get('note', '') if values.get('kind') == 'chart' else '' }}">
+    {{ field_error('new-chart-reason', error_field, error) }}
   </div>
 </div>
 <div class="button-row"><button type="submit" class="btn btn-primary"><i class="icon icon-plus" aria-hidden="true"></i> Criar gráfico</button></div>

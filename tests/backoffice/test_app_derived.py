@@ -42,7 +42,8 @@ def _derive_yoy(env):
 
 
 def _row(html, key):
-    m = re.search(rf'<tr class="derived-row" id="row-{re.escape(key)}">(.*?)</tr>', html, re.S)
+    m = re.search(rf'<tr class="derived-row" id="row-{re.escape(key)}"[^>]*>(.*?)</tr>',
+                  html, re.S)
     assert m, key
     return m.group(1)
 
@@ -50,7 +51,7 @@ def _row(html, key):
 def test_derived_list_renders_empty_db(env):
     r = env.client().get("/derived")
     assert r.status_code == 200
-    assert "No derived series" in r.text
+    assert "Sem séries calculadas" in r.text
     assert 'href="/derived"' in r.text  # nav link
 
 
@@ -63,8 +64,8 @@ def test_derived_list_shows_badge_label_and_status(make_env):
     assert "Variação homóloga s1" in yoy
     assert "Variação homóloga (%), calculada pelo Prumo a partir de s1" in yoy
     assert f'href="/derived/{YOY}"' in yoy
-    assert "current" in yoy and ">1<" in yoy  # one served value
-    assert "never computed" in chg
+    assert "atual" in yoy and ">1<" in yoy  # one served value
+    assert "nunca calculada" in chg
 
 
 def test_detail_shows_exact_value_text_and_calculated_badge(make_env):
@@ -114,12 +115,14 @@ def test_detail_shows_mismatch_version_as_not_served(make_env):
     finally:
         db.close()
     html = env.client().get(f"/derived/{YOY}").text
-    row = re.search(rf'<tr class="version-row" id="v-{bad}">(.*?)</tr>', html, re.S).group(1)
-    assert "9.9999" in row and "mismatch" in row and "failed" in row and "not served" in row
+    row = re.search(rf'<tr class="version-row" id="v-{bad}"[^>]*>(.*?)</tr>',
+                    html, re.S).group(1)
+    assert "9.9999" in row and "não confere" in row and "falhado" in row and "não servida" in row
     served = re.findall(r'<tr class="served-row">(.*?)</tr>', html, re.S)
     assert len(served) == 1 and "3.5000" in served[0] and "9.9999" not in served[0]
-    runs = re.search(rf'<tr class="run-row" id="run-{run}">(.*?)</tr>', html, re.S).group(1)
-    assert "failed" in runs and re.search(r">1<.*>1<", runs, re.S)  # n_checked / n_mismatch
+    runs = re.search(rf'<tr class="run-row" id="run-{run}"[^>]*>(.*?)</tr>',
+                     html, re.S).group(1)
+    assert "falhado" in runs and re.search(r">1<.*>1<", runs, re.S)  # n_checked / n_mismatch
 
 
 def test_unknown_derived_key_404(make_env):
@@ -144,7 +147,7 @@ def test_inactive_key_without_a_catalog_title_still_renders(make_env, monkeypatc
     env = _env(make_env, [DERIVED[0], DERIVED[1] | {"active": False}])
     for path in ("/derived", f"/derived/{CHG}"):
         r = env.client().get(path)
-        assert r.status_code == 200 and "no title in the catalog" in r.text
+        assert r.status_code == 200 and "sem título no catálogo" in r.text
 
 
 def test_active_key_without_a_catalog_title_is_a_bug(make_env, monkeypatch):
@@ -173,7 +176,7 @@ def test_detail_shows_caveat_sentence_only_for_caveated_series(make_env):
 def test_detail_renders_without_any_derived_data(make_env):
     env = _env(make_env)  # declared, never computed, no base data
     html = env.client().get(f"/derived/{CHG}").text
-    assert "No served values" in html and "No stored versions" in html
+    assert "Sem valores servidos" in html and "Sem versões guardadas" in html
     assert "Fake publisher" in html
 
 
@@ -183,7 +186,7 @@ def test_overview_shows_derived_line(make_env):
     html = env.client().get("/").text
     assert 'href="/derived"' in html
     m = re.search(r'<p id="derived-line">(.*?)</p>', html, re.S)
-    assert m and "2 active derived series" in m.group(1) and "1 served" in m.group(1)
+    assert m and "2 séries calculadas ativas" in m.group(1) and "1 valor servido" in m.group(1)
 
 
 def test_derived_list_is_cached_for_the_status_ttl(make_env):
@@ -197,10 +200,10 @@ def test_derived_list_is_cached_for_the_status_ttl(make_env):
     c = TestClient(create_app(env.db_path, env.registry, now=lambda: NOW, status_ttl_s=30,
                               monotonic=lambda: tick[0]), base_url="http://localhost")
     html = c.get("/derived").text
-    assert "no base data" in _row(html, YOY)
-    assert f"list generated {NOW.isoformat()} (0 s ago; reused for up to 30 s)" in html
+    assert "sem dados de base" in _row(html, YOY)
+    assert "Lista gerada em" in html and "há 0 s" in html and "reutilizada até 30 s" in html
     _derive_yoy(env)
     tick[0] += 29
-    assert "no base data" in _row(c.get("/derived").text, YOY)  # still the cached list
+    assert "sem dados de base" in _row(c.get("/derived").text, YOY)  # still the cached list
     tick[0] += 2
-    assert "current" in _row(c.get("/derived").text, YOY)
+    assert "atual" in _row(c.get("/derived").text, YOY)

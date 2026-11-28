@@ -1,21 +1,22 @@
 {% extends "base.html" %}
+{% from "_report_age.html" import time %}
 {% block title %}{{ s.key }} - Prumo backoffice{% endblock %}
 {% macro input_links(inputs) -%}
-{% for i in inputs %}{% if i.series_id is not none %}<a href="{{ base }}/series/{{ i.series_id | urlencode }}?period={{ i.period | urlencode }}">{{ i.series_id }} {{ i.period }}</a>{% else %}<span class="bad">unknown</span>{% endif %} <span class="muted">obs {{ i.observation_id }}</span>{% if not loop.last %}; {% endif %}{% endfor %}
+{% for i in inputs %}{% if i.series_id is not none %}<a href="{{ base }}/series/{{ i.series_id | urlencode }}?period={{ i.period | urlencode }}">{{ i.series_id }} {{ i.period }}</a>{% else %}<span class="bad">desconhecida</span>{% endif %} <span class="muted">obs {{ i.observation_id }}</span>{% if not loop.last %}; {% endif %}{% endfor %}
 {%- endmacro %}
 {% block content %}
 <nav class="crumbs" aria-label="Caminho">
   <a href="{{ base }}/">Início</a><i class="icon icon-chevron-right" aria-hidden="true"></i>
-  <a href="{{ base }}/derived">Calculadas</a><i class="icon icon-chevron-right" aria-hidden="true"></i>
+  <a href="{{ base }}/derived">Séries calculadas</a><i class="icon icon-chevron-right" aria-hidden="true"></i>
   <span aria-current="page">{{ s.key }}</span>
 </nav>
 <header class="page-head">
   <div class="page-title">
     <p class="eyebrow">Série calculada</p>
     <h1>{{ s.key }} {% include "_calc_badge.html" %}</h1>
-    <p class="page-sub">{% if s.title is not none %}{{ s.title }}{% else %}<span class="muted">no title in the catalog</span>{% endif %}
-    {% if not s.active %}<span class="badge bg-secondary-lt muted">inactive</span>{% endif %}
-    &middot; {{ d.total }} served values</p>
+    <p class="page-sub">{% if s.title is not none %}{{ s.title }}{% else %}<span class="muted">sem título no catálogo</span>{% endif %}
+    {% if not s.active %}<span class="badge bg-secondary-lt muted">inativa</span>{% endif %}
+    &middot; {{ d.total }} valores servidos</p>
   </div>
 </header>
 
@@ -28,75 +29,76 @@
 
 {% for text in s.caveat_texts %}<p class="caveat note">{{ text }}</p>
 {% endfor %}
-<h2 id="definicao">Definition</h2>
+<h2 id="definicao">Definição</h2>
 <dl class="spec">
-<dt>formula</dt><dd>{{ s.formula_text }} (<code>{{ s.formula }}</code>)</dd>
-<dt>params</dt><dd>{% if s.params %}{% for k, v in s.params | dictsort %}<code>{{ k }} = {{ v }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}none{% endif %}</dd>
-<dt>unit</dt><dd>{{ s.unit_text }} (<code>{{ s.unit }}</code>)</dd>
-<dt>base series</dt><dd><a href="{{ base }}/series/{{ s.base_series_id | urlencode }}">{{ s.base_series_id }}</a> ({{ s.frequency }})</dd>
-<dt>attribution</dt><dd>{% if d.served %}{{ d.served[0].attribution }}{% elif base_series %}{{ base_series.source.attribution }} <span class="muted">(base source; no value served now)</span>{% else %}<span class="muted">base series not in the registry</span>{% endif %}</dd>
-{% if d.served %}<dt>licence</dt><dd>{{ d.served[0].licence }} &middot; {{ d.served[0].licence_url | link }}</dd>{% endif %}
+<dt>fórmula</dt><dd>{{ s.formula_text }} (<code>{{ s.formula }}</code>)</dd>
+<dt>parâmetros</dt><dd>{% if s.params %}{% for k, v in s.params | dictsort %}<code>{{ k }} = {{ v }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}nenhum{% endif %}</dd>
+<dt>unidade</dt><dd>{{ s.unit_text }} (<code>{{ s.unit }}</code>)</dd>
+<dt>série base</dt><dd><a href="{{ base }}/series/{{ s.base_series_id | urlencode }}">{{ s.base_series_id }}</a> ({{ s.frequency }})</dd>
+<dt>atribuição</dt><dd>{% if d.served %}{{ d.served[0].attribution }}{% elif base_series %}{{ base_series.source.attribution }} <span class="muted">(fonte base; nenhum valor servido agora)</span>{% else %}<span class="muted">série base fora do registo</span>{% endif %}</dd>
+{% if d.served %}<dt>licença</dt><dd>{{ d.served[0].licence }} &middot; {{ d.served[0].licence_url | link }}</dd>{% endif %}
 </dl>
 
-<h2 id="valores">Served values</h2>
-<p class="note">{% if d.total > d.served | length %}newest {{ d.served | length }} of {{ d.total }}{% else %}{{ d.total }}{% endif %}
-rows of <code>served_derived</code>: recomputed independently (match), from a verified derived
-run, every input currently served. Values are the stored text. Inputs link to the base
-series' vintages of that period (current input first).</p>
+<h2 id="valores">Valores servidos</h2>
+<p class="note">{% if d.total > d.served | length %}mais recentes {{ d.served | length }} de {{ d.total }}{% else %}{{ d.total }}{% endif %}
+linhas de <code>served_derived</code>: recalculadas de forma independente (confere), a partir de
+uma execução derivada verificada, com todos os dados de entrada atualmente servidos. Os valores
+são o texto guardado. As entradas ligam às versões da série base nesse período (entrada atual
+primeiro).</p>
 {% if d.served %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Period</th><th>Value</th><th>Inputs</th><th>Run</th><th>Computed</th><th class="num">Row</th></tr></thead>
+<thead><tr><th>Período</th><th>Valor</th><th>Entradas</th><th>Execução</th><th>Calculado</th><th class="num">Linha</th></tr></thead>
 <tbody>
 {% for o in d.served %}
 <tr class="served-row">
 <td>{{ o.period }}</td>
 <td class="value">{{ o.value_text }} {% include "_calc_badge.html" %}</td>
 <td>{{ input_links(o.inputs) }}</td>
-<td class="num">{{ o.derived_run_id }}</td><td>{{ o.computed_at }}</td>
+<td class="num">{{ o.derived_run_id }}</td><td>{{ time(o.computed_at) }}</td>
 <td class="num">{{ o.derived_observation_id }}</td>
 </tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">No served values.</p>{% endif %}
+{% else %}<p class="muted">Sem valores servidos.</p>{% endif %}
 
-<h2 id="versoes">Stored versions ({{ d.versions | length }}{% if d.versions | length >= list_cap %}, newest {{ list_cap }}{% endif %})</h2>
-<p class="note">Every stored derived row, any state: row state is the independent
-recomputation's verdict (<code>match</code> / <code>mismatch</code> / <code>pending</code>);
-only the version the served view returns is served.</p>
+<h2 id="versoes">Versões guardadas ({{ d.versions | length }}{% if d.versions | length >= list_cap %}, mais recentes {{ list_cap }}{% endif %})</h2>
+<p class="note">Todas as linhas derivadas guardadas, em qualquer estado: o estado da linha é o
+veredicto da recomposição independente (<code>confere</code> / <code>não confere</code> /
+<code>pendente</code>); só a versão devolvida pela vista servida é servida.</p>
 {% if d.versions %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th class="num">Row</th><th>Period</th><th>Value</th><th>Row state</th><th>Run</th>
-<th>Run state</th><th>Served</th><th>Inputs</th><th>Computed</th></tr></thead>
+<thead><tr><th class="num">Linha</th><th>Período</th><th>Valor</th><th>Estado da linha</th><th>Execução</th>
+<th>Estado da execução</th><th>Servida</th><th>Entradas</th><th>Calculado</th></tr></thead>
 <tbody>
 {% for v in d.versions %}
-<tr class="version-row" id="v-{{ v.id }}">
+<tr class="version-row" id="v-{{ v.id }}" data-state="{{ v.state }}">
 <td class="num">{{ v.id }}</td><td>{{ v.period }}</td>
 <td class="value">{{ v.value_text }} {% include "_calc_badge.html" %}</td>
-<td class="{{ 'good' if v.state == 'match' else 'bad' }}">{{ v.state }}</td>
+<td class="{{ 'good' if v.state == 'match' else 'bad' }}">{{ op.run_state(v.state) }}</td>
 <td class="num">{{ v.run_id }}</td>
-<td{% if v.run_state != "verified" %} class="bad"{% endif %}>{{ v.run_state }}</td>
-<td{% if not v.served %} class="muted"{% endif %}>{% if v.served %}<span class="served-mark">served</span>{% else %}not served{% endif %}</td>
+<td{% if v.run_state != "verified" %} class="bad"{% endif %}>{{ op.run_state(v.run_state) }}</td>
+<td{% if not v.served %} class="muted"{% endif %}>{% if v.served %}<span class="served-mark">servida</span>{% else %}não servida{% endif %}</td>
 <td>{{ input_links(v.inputs) }}</td>
-<td>{{ v.computed_at }}</td>
+<td>{{ time(v.computed_at) }}</td>
 </tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">No stored versions.</p>{% endif %}
+{% else %}<p class="muted">Sem versões guardadas.</p>{% endif %}
 
-<h2 id="execucoes">Derived runs (newest {{ d.runs | length }}, all series)</h2>
+<h2 id="execucoes">Execuções derivadas (mais recentes {{ d.runs | length }}, todas as séries)</h2>
 {% if d.runs %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th class="num">Run</th><th>State</th><th>Trigger</th><th>Started</th><th>Finished</th>
-<th>Covers this series</th><th class="num">Written</th><th class="num">Checked</th><th class="num">Mismatch</th></tr></thead>
+<thead><tr><th class="num">Execução</th><th>Estado</th><th>Origem</th><th>Início</th><th>Fim</th>
+<th>Cobre esta série</th><th class="num">Escritas</th><th class="num">Verificadas</th><th class="num">Divergências</th></tr></thead>
 <tbody>
 {% for r in d.runs %}
-<tr class="run-row" id="run-{{ r.id }}">
+<tr class="run-row" id="run-{{ r.id }}" data-state="{{ r.state }}">
 <td class="num">{{ r.id }}</td>
-<td{% if r.state != "verified" %} class="bad"{% endif %}>{{ r.state }}</td>
-<td>{{ r.trigger }}</td><td>{{ r.started_at }}</td><td>{{ r.finished_at or "-" }}</td>
-<td>{{ "yes" if s.key in r.scope else "no" }}</td>
+<td{% if r.state != "verified" %} class="bad"{% endif %}>{{ op.run_state(r.state) }}</td>
+<td>{{ r.trigger }}</td><td>{{ time(r.started_at) }}</td><td>{{ time(r.finished_at) }}</td>
+<td>{{ "sim" if s.key in r.scope else "não" }}</td>
 <td class="num">{{ r.n_written if r.n_written is not none else "-" }}</td>
 <td class="num">{{ r.n_checked if r.n_checked is not none else "-" }}</td>
 <td class="num{% if r.n_mismatch %} bad{% endif %}">{{ r.n_mismatch if r.n_mismatch is not none else "-" }}</td>
@@ -104,5 +106,5 @@ only the version the served view returns is served.</p>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}<p class="muted">No derived runs.</p>{% endif %}
+{% else %}<p class="muted">Sem execuções derivadas.</p>{% endif %}
 {% endblock %}

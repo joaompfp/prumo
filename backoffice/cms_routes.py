@@ -1,15 +1,16 @@
 """Statistics CMS in the backoffice: labelled forms, lifecycle and the authenticated preview.
 
 This module owns the editor surface only. The typed document contracts live in `ingest.cms`,
-the lifecycle and eligibility rules in `backoffice.cms`, and the public rendering in the
-public app's own templates. Here we turn ordinary form fields into the document dict shape,
-map service refusals onto status codes, and keep every write behind the admin origin check
-and the authenticated actor.
+the lifecycle and eligibility rules in `backoffice.cms`, the form parsing and submitted
+document recovery in `backoffice.cms_forms`, and the public rendering in the public app's
+own templates. Here we read the bounded request, map service refusals onto status codes,
+and keep every write behind the admin origin check and the authenticated actor.
 
 A form uses one unique field name per block index (`block_text_0`, `block_series_0`, ...),
-because `AdminContext.form` flattens repeated names. The reader below is stricter: it bounds
-the body, rejects duplicate names, accepts only the exact keys this editor renders inside
-the block limit, and ignores unknown keys (submit buttons carry their action in their name).
+because `AdminContext.form` flattens repeated names. `cms_forms.parse_form` is stricter: it
+bounds the body, rejects duplicate names, accepts only the exact keys this editor renders
+inside the block limit, and ignores unknown keys (submit buttons carry their action in
+their name).
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from urllib.parse import parse_qs
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -33,6 +33,48 @@ from backoffice.cms import (
     CmsNotFound,
     CmsRefused,
     CmsUnavailable,
+)
+from backoffice.cms_forms import (
+    CMS_FORM_MAX_BYTES,
+    MAX_EXTRA_SERIES,
+    MAX_FIELDS,  # noqa: F401 - re-exported for the transport tests
+    FormError,
+    form_error_view,
+    parse_form,
+    validate_document,
+)
+from backoffice.cms_forms import (
+    SCALES as _SCALES,
+)
+from backoffice.cms_forms import (
+    SECTIONS as _SECTIONS,
+)
+from backoffice.cms_forms import (
+    WINDOWS as _WINDOWS,
+)
+from backoffice.cms_forms import (
+    chart_body as _chart_body,
+)
+from backoffice.cms_forms import (
+    chart_slot_document as _chart_slot_document,
+)
+from backoffice.cms_forms import (
+    document_from_fields as _document_from_fields,
+)
+from backoffice.cms_forms import (
+    note as _note,
+)
+from backoffice.cms_forms import (
+    service_body as _service_body,
+)
+from backoffice.cms_forms import (
+    slug as _slug,
+)
+from backoffice.cms_forms import (
+    submitted_document as _submitted_document,
+)
+from backoffice.cms_forms import (
+    version as _version,
 )
 from backoffice.deps import LANG
 from backoffice.forms import parse_int
@@ -54,58 +96,13 @@ PAGE_METHODS = ["GET", "HEAD"]
 PREVIEW_CSP = ("default-src 'none'; style-src 'self' 'unsafe-inline'; "
                "font-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; "
                "frame-ancestors 'none'")
-# The editor form is bigger than the editorial one: 20 blocks with every field group visible
-# so a no-JavaScript switch still carries the values, plus the add-block form. The largest
-# schema-valid body is 20 verification blocks with 6 steps of MAX_TEXT: 506,811 characters,
-# which urllib.parse.urlencode expands to about 5.9 MB because a 4-byte character becomes 12
-# percent-encoded bytes. Keeping every field group at its rendered maximum (values retained
-# while switching a block type) reaches about 8.4 MB. 12 MiB covers both with headroom and is
-# still a finite authenticated request bound; the numeric length guard below is unchanged.
-# The rendered max-block form carries ~890 names today; 1000 keeps a deliberate bound.
-CMS_FORM_MAX_BYTES = 12_582_912
-MAX_FIELDS = 1000
 
-MAX_EXTRA_SERIES = 4
-SERIES_SLOTS = 6
-_FREQUENCIES = ("original", "annual")
-_TRANSFORMS = ("original", "base100", "pp")
 _COMPARISON_GROUPS = ("portugal", "countries", "general")
 _GROUP_LABELS = {"portugal": "Portugal", "countries": "Países", "general": "Geral"}
-_BASE_YEAR = re.compile(r"[0-9]{4}\Z")
-# New chart controls are optional on the wire so a form posted by the older editor keeps its
-# exact body shape. Their names are read only when at least one of them is present.
-_ANALYTICAL_FIELDS = frozenset(
-    {"frequency", "transform", "base", "comparison_group"}
-    | {f"series_extra_{index}" for index in range(MAX_EXTRA_SERIES)}
-    | {f"axis_{index}" for index in range(SERIES_SLOTS)}
-)
-_SCALARS = frozenset({
-    "title", "introduction", "section", "note", "note_text", "version", "block_count",
-    "op", "kind", "slug", "new_slug", "revision_id", "series_a", "series_b",
-    "derived_key", "window", "scale", "day",
-}) | _ANALYTICAL_FIELDS
-_BLOCK = re.compile(
-    r"block_(type|text|series|derived|chart|label|eyebrow|title|note|counts|freshness|"
-    r"link_label|link_href|theme|step_label|step_text)_([0-9]{1,2})(?:_([0-9]{1,2}))?\Z")
-_ADD = re.compile(
-    r"add_(type|text|series|derived|chart|label|eyebrow|title|note|counts|freshness|"
-    r"link_label|link_href|theme|step_label|step_text)(?:_([0-9]{1,2}))?\Z")
-_SLOT_LIMITS = {
-    "link_label": MAX_ACTIONS, "link_href": MAX_ACTIONS,
-    "theme": MAX_THEME_REFS, "step_label": MAX_STEPS, "step_text": MAX_STEPS,
-}
-_CONTROL = re.compile(r"(move_up|move_down|remove)_([0-9]{1,2})\Z")
-_SECTIONS = ("economy", "demography", "energy", "general")
-_WINDOWS = ("max", "1y", "5y", "10y")
-_SCALES = ("single", "dual")
-
-
-class FormError(ValueError):
-    """A form the editor refuses before it reaches the service."""
 
 
 async def _read_form(request: Request) -> tuple[dict[str, str], dict[str, str]]:
-    """Read the bounded form. Returns (values, pressed block controls)."""
+    """Read the bounded HTTP body, then hand the text to the pure form parser."""
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > CMS_FORM_MAX_BYTES:
         raise HTTPException(status_code=413, detail="form too large")
@@ -118,513 +115,7 @@ async def _read_form(request: Request) -> tuple[dict[str, str], dict[str, str]]:
         text = bytes(body).decode("utf-8")
     except UnicodeDecodeError:
         raise FormError("o formulário não está em UTF-8") from None
-    try:
-        parsed = parse_qs(text, keep_blank_values=True, max_num_fields=MAX_FIELDS)
-    except ValueError as exc:
-        raise FormError(f"formulário inválido: {exc}") from None
-    values: dict[str, str] = {}
-    controls: dict[str, str] = {}
-    for name, items in parsed.items():
-        if len(items) != 1:
-            raise FormError(f"campo repetido no formulário: {name}")
-        value = items[0]
-        if name in _SCALARS:
-            values[name] = value
-            continue
-        block = _BLOCK.fullmatch(name)
-        if block is not None:
-            if int(block.group(2)) >= MAX_BLOCKS:
-                raise FormError(f"índice de bloco fora do limite: {name}")
-            if block.group(3) is not None:
-                limit = _SLOT_LIMITS.get(block.group(1))
-                if limit is None or int(block.group(3)) >= limit:
-                    raise FormError(f"índice de campo fora do limite: {name}")
-            values[name] = value
-            continue
-        added = _ADD.fullmatch(name)
-        if added is not None:
-            if added.group(2) is not None:
-                limit = _SLOT_LIMITS.get(added.group(1))
-                if limit is None or int(added.group(2)) >= limit:
-                    raise FormError(f"índice de campo fora do limite: {name}")
-            values[name] = value
-            continue
-        control = _CONTROL.fullmatch(name)
-        if control is not None:
-            if int(control.group(2)) >= MAX_BLOCKS:
-                raise FormError(f"índice de bloco fora do limite: {name}")
-            controls[name] = value
-            continue
-        # Unknown keys are ignored on purpose: a submit button may carry an action value.
-    return values, controls
-
-
-def _version(fields: dict[str, str]) -> int:
-    try:
-        return parse_int(fields.get("version", ""), field="versão")
-    except ValueError:
-        raise FormError("versão em falta ou inválida; recarregue o editor") from None
-
-
-def _note(fields: dict[str, str]) -> str:
-    note = fields.get("note", "")
-    if not note.strip():
-        raise FormError("o motivo é obrigatório")
-    if len(note) > MAX_TEXT:
-        raise FormError(f"o motivo não pode exceder {MAX_TEXT} caracteres")
-    return note
-
-
-def _block_count(fields: dict[str, str]) -> int:
-    try:
-        count = parse_int(fields.get("block_count", "0") or "0", field="número de blocos")
-    except ValueError:
-        raise FormError(f"o número de blocos tem de estar entre 0 e {MAX_BLOCKS}") from None
-    if count > MAX_BLOCKS:
-        raise FormError(f"o número de blocos tem de estar entre 0 e {MAX_BLOCKS}")
-    return count
-
-
-def _link(fields: dict[str, str], label_name: str, href_name: str, where: str) -> dict | None:
-    label = fields.get(label_name, "").strip()
-    href = fields.get(href_name, "").strip()
-    if not label and not href:
-        return None
-    if not label or not href:
-        raise FormError(f"{where}: a etiqueta e o endereço da ligação têm de ser preenchidos")
-    return {"label": label, "href": href}
-
-
-def _links(fields: dict[str, str], label_prefix: str, href_prefix: str,
-           where: str) -> list[dict]:
-    links = []
-    for position in range(MAX_ACTIONS):
-        link = _link(fields, f"{label_prefix}{position}", f"{href_prefix}{position}", where)
-        if link is not None:
-            links.append(link)
-    return links
-
-
-def _steps(fields: dict[str, str], label_prefix: str, text_prefix: str,
-           where: str) -> list[dict]:
-    steps = []
-    for position in range(MAX_STEPS):
-        label = fields.get(f"{label_prefix}{position}", "").strip()
-        text = fields.get(f"{text_prefix}{position}", "").strip()
-        if not label and not text:
-            continue
-        if not label or not text:
-            raise FormError(f"{where}: o passo {position + 1} precisa de etiqueta e texto")
-        steps.append({"label": label, "text": text})
-    if not steps:
-        raise FormError(f"{where}: acrescente pelo menos um passo")
-    return steps
-
-
-def _themes(fields: dict[str, str], prefix: str, where: str) -> list[str]:
-    codes = [fields.get(f"{prefix}{position}", "").strip()
-             for position in range(MAX_THEME_REFS)]
-    codes = [code for code in codes if code]
-    if not codes:
-        raise FormError(f"{where}: escolha pelo menos um tema")
-    if len(set(codes)) != len(codes):
-        raise FormError(f"{where}: não repita um tema")
-    return codes
-
-
-def _page_body(fields: dict[str, str]) -> dict:
-    blocks = []
-    for index in range(_block_count(fields)):
-        kind = fields.get(f"block_type_{index}", "").strip()
-        where = f"bloco {index + 1}"
-        if kind == "text":
-            blocks.append({"type": "text", "text": fields.get(f"block_text_{index}", "")})
-        elif kind == "card":
-            block = {
-                "type": "card",
-                "series_id": fields.get(f"block_series_{index}", ""),
-                "derived_key": fields.get(f"block_derived_{index}", "").strip() or None,
-            }
-            label = fields.get(f"block_label_{index}", "").strip()
-            if label:
-                block["label"] = label
-            blocks.append(block)
-        elif kind == "chart":
-            blocks.append({
-                "type": "chart",
-                "chart_slug": fields.get(f"block_chart_{index}", ""),
-            })
-        elif kind == "hero":
-            blocks.append({
-                "type": "hero",
-                "eyebrow": fields.get(f"block_eyebrow_{index}", ""),
-                "title": fields.get(f"block_title_{index}", ""),
-                "note": fields.get(f"block_note_{index}", ""),
-                "counts": fields.get(f"block_counts_{index}", "") == "1",
-                "freshness": fields.get(f"block_freshness_{index}", "") == "1",
-                "actions": _links(fields, f"block_link_label_{index}_",
-                                  f"block_link_href_{index}_", where),
-            })
-        elif kind == "heading":
-            blocks.append({
-                "type": "heading",
-                "title": fields.get(f"block_title_{index}", ""),
-                "note": fields.get(f"block_note_{index}", ""),
-            })
-        elif kind == "themes":
-            blocks.append({
-                "type": "themes",
-                "title": fields.get(f"block_title_{index}", ""),
-                "note": fields.get(f"block_note_{index}", ""),
-                "themes": _themes(fields, f"block_theme_{index}_", where),
-            })
-        elif kind == "verification":
-            block = {
-                "type": "verification",
-                "title": fields.get(f"block_title_{index}", ""),
-                "steps": _steps(fields, f"block_step_label_{index}_",
-                                f"block_step_text_{index}_", where),
-            }
-            action = _link(fields, f"block_link_label_{index}",
-                           f"block_link_href_{index}", where)
-            if action is not None:
-                block["action"] = action
-            blocks.append(block)
-        elif kind == "sources":
-            block = {
-                "type": "sources",
-                "title": fields.get(f"block_title_{index}", ""),
-                "note": fields.get(f"block_note_{index}", ""),
-            }
-            action = _link(fields, f"block_link_label_{index}",
-                           f"block_link_href_{index}", where)
-            if action is not None:
-                block["action"] = action
-            blocks.append(block)
-        else:
-            raise FormError(f"bloco {index + 1}: tipo de bloco desconhecido")
-    return {
-        "title": fields.get("title", ""),
-        "introduction": fields.get("introduction", ""),
-        "section": fields.get("section", ""),
-        "blocks": blocks,
-    }
-
-
-def _chart_choice(fields: dict[str, str], name: str, allowed: tuple[str, ...],
-                  label: str) -> str | None:
-    value = fields.get(name, "").strip()
-    if not value:
-        return None
-    if value not in allowed:
-        raise FormError(f"{label}: escolha uma das opções apresentadas")
-    return value
-
-
-def _chart_body(fields: dict[str, str]) -> dict:
-    body = {
-        "title": fields.get("title", ""),
-        "note": fields.get("note_text", ""),
-        "series_a": fields.get("series_a", ""),
-        "series_b": fields.get("series_b", "").strip() or None,
-        "derived_key": fields.get("derived_key", "").strip() or None,
-        "window": fields.get("window", ""),
-        "scale": fields.get("scale", ""),
-        "day": fields.get("day", "").strip() or None,
-    }
-    if not any(name in fields for name in _ANALYTICAL_FIELDS):
-        # The older editor posted only the five original fields. Keep storing exactly that
-        # body so legacy forms, tests and restorable history stay canonical.
-        return body
-
-    slots = [
-        ("A", fields.get("series_a", "").strip()),
-        ("B", fields.get("series_b", "").strip()),
-    ] + [
-        (f"extra {index + 1}", fields.get(f"series_extra_{index}", "").strip())
-        for index in range(MAX_EXTRA_SERIES)
-    ]
-    selected = [(slot, value) for slot, value in enumerate(slots) if value[1]]
-    references = [value for _, (_, value) in selected]
-    if not references:
-        raise FormError("gráfico: escolha pelo menos uma série")
-    if len(slots[0][1]) == 0:
-        raise FormError("gráfico: escolha a série A")
-    if len(set(references)) != len(references):
-        raise FormError("gráfico: não repita uma série na mesma comparação")
-
-    derived_key = body["derived_key"]
-    if derived_key is not None and len(references) > 1:
-        raise FormError("gráfico: uma série calculada só pode acompanhar uma série selecionada")
-
-    axis_values = [fields.get(f"axis_{index}", "").strip()
-                   for index in range(SERIES_SLOTS)]
-    axes: list[int] | None = None
-    if any(axis_values[slot] for slot, _ in selected):
-        axes = []
-        for slot, (label, reference) in selected:
-            value = axis_values[slot]
-            if value not in ("0", "1"):
-                raise FormError(
-                    f"eixo da série {label} ({reference}): escolha 0 ou 1 para todas as "
-                    "séries selecionadas")
-            axes.append(int(value))
-
-    frequency = _chart_choice(fields, "frequency", _FREQUENCIES, "frequência")
-    transform = _chart_choice(fields, "transform", _TRANSFORMS, "transformação")
-    base = fields.get("base", "").strip() or None
-    if base is not None:
-        if not _BASE_YEAR.fullmatch(base):
-            raise FormError("ano base: indique quatro dígitos, por exemplo 2019")
-        if transform not in ("base100", "pp"):
-            raise FormError(
-                "o ano base só se aplica às transformações base 100 ou pontos percentuais")
-    comparison_group = _chart_choice(
-        fields, "comparison_group", _COMPARISON_GROUPS, "categoria de comparação")
-
-    body.update(
-        series_a=references[0],
-        series_b=slots[1][1] or None,
-        series_extra=[slot[1] for slot in slots[2:] if slot[1]],
-        axes=axes,
-        frequency=frequency,
-        transform=transform,
-        base=base,
-        comparison_group=comparison_group,
-    )
-    return body
-
-
-def _service_body(kind: str, body: dict) -> dict:
-    """Translate the form's absent values into the typed service contract.
-
-    The form posts empty frequency and transform controls as `None`, but those fields have
-    typed defaults (`original`) in the document. Omitting an absent field keeps the stored
-    body canonical and lets the document default apply; other optional fields accept null.
-    """
-    if kind != "chart":
-        return body
-    body = dict(body)
-    for key in ("frequency", "transform"):
-        if body.get(key) is None:
-            body.pop(key, None)
-    return body
-
-
-def _add_block(fields: dict[str, str]) -> dict:
-    kind = fields.get("add_type", "").strip()
-    if kind == "text":
-        return {"type": "text", "text": fields.get("add_text", "")}
-    if kind == "card":
-        block = {
-            "type": "card",
-            "series_id": fields.get("add_series", ""),
-            "derived_key": fields.get("add_derived", "").strip() or None,
-        }
-        label = fields.get("add_label", "").strip()
-        if label:
-            block["label"] = label
-        return block
-    if kind == "chart":
-        return {"type": "chart", "chart_slug": fields.get("add_chart", "")}
-    if kind == "hero":
-        return {
-            "type": "hero",
-            "eyebrow": fields.get("add_eyebrow", ""),
-            "title": fields.get("add_title", ""),
-            "note": fields.get("add_note", ""),
-            "counts": fields.get("add_counts", "") == "1",
-            "freshness": fields.get("add_freshness", "") == "1",
-            "actions": _links(fields, "add_link_label_", "add_link_href_", "novo bloco"),
-        }
-    if kind == "heading":
-        return {"type": "heading", "title": fields.get("add_title", ""),
-                "note": fields.get("add_note", "")}
-    if kind == "themes":
-        return {"type": "themes", "title": fields.get("add_title", ""),
-                "note": fields.get("add_note", ""),
-                "themes": _themes(fields, "add_theme_", "novo bloco")}
-    if kind == "verification":
-        block = {"type": "verification", "title": fields.get("add_title", ""),
-                 "steps": _steps(fields, "add_step_label_", "add_step_text_", "novo bloco")}
-        action = _link(fields, "add_link_label", "add_link_href", "novo bloco")
-        if action is not None:
-            block["action"] = action
-        return block
-    if kind == "sources":
-        block = {"type": "sources", "title": fields.get("add_title", ""),
-                 "note": fields.get("add_note", "")}
-        action = _link(fields, "add_link_label", "add_link_href", "novo bloco")
-        if action is not None:
-            block["action"] = action
-        return block
-    raise FormError("escolha o tipo de bloco a acrescentar")
-
-
-def _chart_slot_document(doc: dict) -> dict:
-    """Map a stored chart's selected-order axes onto the editor's fixed series slots.
-
-    `ChartDocument.axes` assigns one axis per selected series in selection order, while the
-    editor renders six fixed slots. Rendering that list by position would move the axis of
-    the third selected series onto an empty B slot after a gap. The display copy keeps every
-    assignment on its own series slot; the stored body keeps the selected-order list.
-    """
-    view = dict(doc)
-    axes = view.get("axes")
-    if axes is None:
-        return view
-    slots = [view.get("series_a"), view.get("series_b"),
-             *list(view.get("series_extra") or ())[:MAX_EXTRA_SERIES]]
-    selected = [index for index, reference in enumerate(slots[:SERIES_SLOTS]) if reference]
-    axis_slots = [""] * SERIES_SLOTS
-    for position, slot in enumerate(selected):
-        if position < len(axes):
-            axis_slots[slot] = axes[position]
-    view["axes"] = axis_slots
-    return view
-
-
-def _submitted_document(kind: str, fields: dict[str, str]) -> dict:
-    """A display-only document rebuilt from the submitted fields after a refusal.
-
-    This mirrors the keys the editor template reads, using the values exactly as typed. It is
-    never validated and never written: `_document_from_fields` stays the only authoritative
-    parser and every later submit is validated again. It exists so a 422 or 409 re-render shows
-    the operator's work instead of silently replacing it with the stored draft.
-    """
-    if kind == "chart":
-        return {
-            "title": fields.get("title", ""),
-            "note": fields.get("note_text", ""),
-            "series_a": fields.get("series_a", ""),
-            "series_b": fields.get("series_b", ""),
-            "series_extra": [fields.get(f"series_extra_{index}", "")
-                             for index in range(MAX_EXTRA_SERIES)],
-            "derived_key": fields.get("derived_key", ""),
-            "window": fields.get("window", ""),
-            "scale": fields.get("scale", ""),
-            "day": fields.get("day", ""),
-            "axes": [fields.get(f"axis_{index}", "") for index in range(SERIES_SLOTS)],
-            "frequency": fields.get("frequency", ""),
-            "transform": fields.get("transform", ""),
-            "base": fields.get("base", ""),
-            "comparison_group": fields.get("comparison_group", ""),
-        }
-
-    # An `add` submit failed: carry its fields into the block list as the block it was trying
-    # to append, so the attempted addition is not lost with the error.
-    merged = dict(fields)
-    if fields.get("op", "save") == "add":
-        indices = [int(m.group(2)) for name in fields if (m := _BLOCK.fullmatch(name))]
-        index = max(indices) + 1 if indices else 0
-        for name, value in fields.items():
-            added = _ADD.fullmatch(name)
-            if added is None:
-                continue
-            slot = f"_{added.group(2)}" if added.group(2) else ""
-            merged[f"block_{added.group(1)}_{index}{slot}"] = value
-
-    indices = {int(m.group(2)) for name in merged if (m := _BLOCK.fullmatch(name))}
-    blocks = []
-    for index in sorted(indices):
-        block_type = merged.get(f"block_type_{index}", "").strip()
-        block: dict = {"type": block_type}
-        if block_type == "text":
-            block["text"] = merged.get(f"block_text_{index}", "")
-        elif block_type == "card":
-            block.update(series_id=merged.get(f"block_series_{index}", ""),
-                         derived_key=merged.get(f"block_derived_{index}", ""),
-                         label=merged.get(f"block_label_{index}", ""))
-        elif block_type == "chart":
-            block["chart_slug"] = merged.get(f"block_chart_{index}", "")
-        elif block_type in ("hero", "heading", "themes", "verification", "sources"):
-            block["title"] = merged.get(f"block_title_{index}", "")
-            block["note"] = merged.get(f"block_note_{index}", "")
-            if block_type == "hero":
-                block["eyebrow"] = merged.get(f"block_eyebrow_{index}", "")
-                block["counts"] = merged.get(f"block_counts_{index}", "") == "1"
-                block["freshness"] = merged.get(f"block_freshness_{index}", "") == "1"
-                block["actions"] = [
-                    {"label": merged.get(f"block_link_label_{index}_{position}", ""),
-                     "href": merged.get(f"block_link_href_{index}_{position}", "")}
-                    for position in range(MAX_ACTIONS)
-                ]
-            elif block_type == "themes":
-                block["themes"] = [
-                    merged.get(f"block_theme_{index}_{position}", "")
-                    for position in range(MAX_THEME_REFS)
-                ]
-            elif block_type == "verification":
-                block["steps"] = [
-                    {"label": merged.get(f"block_step_label_{index}_{position}", ""),
-                     "text": merged.get(f"block_step_text_{index}_{position}", "")}
-                    for position in range(MAX_STEPS)
-                ]
-        else:
-            # Unknown type: keep every submitted value under its own key so switching the
-            # dropdown back to a valid type still finds what was typed.
-            block.update(
-                text=merged.get(f"block_text_{index}", ""),
-                title=merged.get(f"block_title_{index}", ""),
-                note=merged.get(f"block_note_{index}", ""),
-                eyebrow=merged.get(f"block_eyebrow_{index}", ""),
-                label=merged.get(f"block_label_{index}", ""),
-                series_id=merged.get(f"block_series_{index}", ""),
-                derived_key=merged.get(f"block_derived_{index}", ""),
-                chart_slug=merged.get(f"block_chart_{index}", ""),
-            )
-        if block_type in ("verification", "sources"):
-            label = merged.get(f"block_link_label_{index}", "")
-            href = merged.get(f"block_link_href_{index}", "")
-            if label or href:
-                block["action"] = {"label": label, "href": href}
-        blocks.append(block)
-    return {
-        "title": fields.get("title", ""),
-        "introduction": fields.get("introduction", ""),
-        "section": fields.get("section", ""),
-        "blocks": blocks,
-    }
-
-
-def _apply_block_control(body: dict, controls: dict[str, str]) -> dict:
-    """Move or remove one rendered block; the whole document is saved afterwards."""
-    if len(controls) != 1:
-        raise FormError("o formulário traz mais de uma ação de bloco")
-    blocks = body["blocks"]
-    name, _ = next(iter(controls.items()))
-    match = _CONTROL.fullmatch(name)
-    assert match is not None  # _read_form only admits this shape
-    action, index = match.group(1), int(match.group(2))
-    if index >= len(blocks):
-        raise FormError(f"bloco {index + 1}: não existe no formulário")
-    if action == "remove":
-        del blocks[index]
-    elif action == "move_up" and index > 0:
-        blocks[index - 1], blocks[index] = blocks[index], blocks[index - 1]
-    elif action == "move_down" and index < len(blocks) - 1:
-        blocks[index], blocks[index + 1] = blocks[index + 1], blocks[index]
-    return body
-
-
-def _document_from_fields(kind: str, fields: dict[str, str],
-                          controls: dict[str, str]) -> dict:
-    if kind == "chart":
-        if controls or fields.get("op", "save") != "save":
-            raise FormError("um gráfico não tem blocos")
-        return _chart_body(fields)
-    body = _page_body(fields)
-    if controls:
-        return _apply_block_control(body, controls)
-    op = fields.get("op", "save")
-    if op == "save":
-        return body
-    if op == "add":
-        if len(body["blocks"]) >= MAX_BLOCKS:
-            raise FormError(f"uma página tem no máximo {MAX_BLOCKS} blocos")
-        body["blocks"].append(_add_block(fields))
-        return body
-    raise FormError(f"ação de editor desconhecida: {op}")
+    return parse_form(text)
 
 
 def _short(value) -> str:
@@ -816,7 +307,9 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
     def editor_page(request: Request, kind: str, slug: str, *, status_code: int = 200,
                     error: str | None = None, doc: dict | None = None,
                     values: dict[str, str] | None = None,
-                    expected_version: int | str | None = None):
+                    expected_version: int | str | None = None,
+                    error_field: str | None = None, error_anchor: str | None = None,
+                    error_tech: str | None = None):
         if kind not in KINDS:
             return render_error(request, 404, "Documento desconhecido",
                                 f"tipo de documento desconhecido: {kind}")
@@ -868,11 +361,13 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
             windows=_WINDOWS, scales=_SCALES, max_blocks=MAX_BLOCKS, max_slug=MAX_SLUG,
             max_title=MAX_TITLE, max_text=MAX_TEXT, max_reference=MAX_REFERENCE,
             max_actions=MAX_ACTIONS, max_theme_refs=MAX_THEME_REFS, max_steps=MAX_STEPS,
-            error=error, is_home=(kind == "page" and slug == HOME_SLUG),
+            error=error, error_field=error_field, error_anchor=error_anchor,
+            error_tech=error_tech, is_home=(kind == "page" and slug == HOME_SLUG),
             values=values or {}, expected_version=expected_version)
 
     def list_page(request: Request, *, status_code: int = 200, error: str | None = None,
-                  values: dict[str, str] | None = None):
+                  values: dict[str, str] | None = None, error_field: str | None = None,
+                  error_anchor: str | None = None, error_tech: str | None = None):
         try:
             pages = cms.list("page")
             charts = cms.list("chart")
@@ -889,7 +384,8 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
             choices=choices, values=recovery, chart_doc=chart_doc, home=home, library=library,
             sections=_SECTIONS, windows=_WINDOWS, scales=_SCALES,
             max_blocks=MAX_BLOCKS, max_slug=MAX_SLUG, max_title=MAX_TITLE, max_text=MAX_TEXT,
-            error=error)
+            error=error, error_field=error_field, error_anchor=error_anchor,
+            error_tech=error_tech)
 
     @app.api_route("/cms", methods=PAGE_METHODS)
     def cms_dashboard(request: Request):
@@ -973,13 +469,14 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
     async def cms_new(request: Request):
         admin.guard(request)
         fields: dict[str, str] = {}
+        kind = ""
         try:
             fields, _ = await _read_form(request)
             kind = fields.get("kind", "")
             if kind not in KINDS:
                 return render_error(request, 404, "Documento desconhecido",
                                     f"tipo de documento desconhecido: {kind}")
-            slug = fields.get("slug", "")
+            slug = _slug(fields)
             note = _note(fields)
             body = (_service_body(kind, _chart_body(fields)) if kind == "chart" else {
                 "title": fields.get("title", ""),
@@ -987,20 +484,29 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
                 "section": fields.get("section", ""),
                 "blocks": [],
             })
+            validate_document(kind, body)
         except FormError as exc:
-            return await run_in_threadpool(list_page, request, status_code=422,
-                                           error=str(exc), values=fields)
+            view = form_error_view(kind, fields, exc, create=True, action="create")
+            return await run_in_threadpool(
+                list_page, request, status_code=422, error=str(view), values=fields,
+                error_field=view.field, error_anchor=view.anchor, error_tech=view.tech)
         except HTTPException:
             raise
         try:
             created = await run_in_threadpool(
                 cms.create, kind, slug, body, actor=admin.actor(request), note=note)
         except CmsConflict as exc:
-            return await run_in_threadpool(editor_page, request, kind, slug,
-                                           status_code=409, error=str(exc))
+            message = "Já existe um documento com este endereço; nada foi criado."
+            return await run_in_threadpool(
+                list_page, request, status_code=409, error=message, values=fields,
+                error_anchor="nova-pagina" if kind == "page" else "novo-grafico",
+                error_tech=str(exc))
         except CmsRefused as exc:
-            return await run_in_threadpool(list_page, request, status_code=422,
-                                           error=str(exc), values=fields)
+            view = form_error_view(kind, fields, FormError(str(exc), tech=str(exc)),
+                                   create=True, action="create")
+            return await run_in_threadpool(
+                list_page, request, status_code=422, error=str(view), values=fields,
+                error_field=view.field, error_anchor=view.anchor, error_tech=view.tech)
         except CmsNotFound:
             return render_error(request, 404, "Documento desconhecido", f"{kind}/{slug}")
         except (CmsUnavailable, CmsBusy) as exc:
@@ -1019,13 +525,16 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
             fields, controls = await _read_form(request)
             version = _version(fields)
             note = _note(fields)
-            doc = (_document_from_fields(kind, fields, controls)
-                   if action == "save" else None)
+            if action == "save":
+                doc = _document_from_fields(kind, fields, controls)
+                validate_document(kind, _service_body(kind, doc))
         except FormError as exc:
+            view = form_error_view(kind, fields, exc, create=False, action=action)
             return await run_in_threadpool(
-                editor_page, request, kind, slug, status_code=422, error=str(exc), doc=doc,
+                editor_page, request, kind, slug, status_code=422, error=str(view), doc=doc,
                 values=fields if action == "save" and fields else None,
-                expected_version=fields.get("version") if fields else None)
+                expected_version=fields.get("version") if fields else None,
+                error_field=view.field, error_anchor=view.anchor, error_tech=view.tech)
         except HTTPException:
             raise
         try:
@@ -1050,23 +559,31 @@ def register_cms(app: FastAPI, admin, db_path: Path, editorial_db_path: Path | N
                                         actor=admin.actor(request), note=note)
             elif action == "duplicate":
                 result = await run_in_threadpool(cms.duplicate, kind, slug,
-                                                 fields.get("new_slug", ""), version=version,
+                                                 _slug(fields, "new_slug"), version=version,
                                                  actor=admin.actor(request), note=note)
             else:  # pragma: no cover - each route below names its action
                 raise FormError(f"ação desconhecida: {action}")
         except FormError as exc:
-            return await run_in_threadpool(editor_page, request, kind, slug,
-                                           status_code=422, error=str(exc), doc=doc)
-        except CmsConflict as exc:
+            view = form_error_view(kind, fields, exc, create=False, action=action)
             return await run_in_threadpool(
-                editor_page, request, kind, slug, status_code=409, error=str(exc), doc=doc,
+                editor_page, request, kind, slug, status_code=422, error=str(view), doc=doc,
+                error_field=view.field, error_anchor=view.anchor, error_tech=view.tech)
+        except CmsConflict as exc:
+            message = ("O documento foi alterado noutra sessão: a versão guardada é "
+                       f"{exc.actual}. Nada foi escrito; recarregue o editor para rever "
+                       "a versão mais recente antes de voltar a guardar.")
+            return await run_in_threadpool(
+                editor_page, request, kind, slug, status_code=409, error=message, doc=doc,
                 values=fields if action == "save" and fields else None,
-                expected_version=version)
+                expected_version=version, error_tech=str(exc))
         except CmsRefused as exc:
-            return await run_in_threadpool(editor_page, request, kind, slug,
-                                           status_code=422, error=str(exc), doc=doc,
-                                           values=fields if action == "save" else None,
-                                           expected_version=version)
+            view = form_error_view(kind, fields, FormError(str(exc), tech=str(exc)),
+                                   create=False, action=action)
+            return await run_in_threadpool(
+                editor_page, request, kind, slug, status_code=422, error=str(view), doc=doc,
+                values=fields if action == "save" else None,
+                expected_version=version, error_field=view.field,
+                error_anchor=view.anchor, error_tech=view.tech)
         except CmsNotFound:
             return render_error(request, 404, "Documento desconhecido",
                                 f"{kind}/{slug} não existe")

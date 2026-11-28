@@ -1,18 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Visão geral - Prumo backoffice{% endblock %}
+{% from "_report_age.html" import report_age, time %}
+{% block title %}Estado do pipeline - Prumo backoffice{% endblock %}
 {% block content %}
 {% set t = report.totals %}
 {% set dv = report.derived %}
 <nav class="crumbs" aria-label="Caminho">
-  <a href="{{ base }}/">Início</a><i class="icon icon-chevron-right" aria-hidden="true"></i><span aria-current="page">Visão geral</span>
+  <a href="{{ base }}/">Início</a><i class="icon icon-chevron-right" aria-hidden="true"></i><span aria-current="page">Estado do pipeline</span>
 </nav>
 <header class="page-head">
   <div class="page-title">
-    <p class="eyebrow">Estado do pipeline</p>
-    <h1>Visão geral</h1>
-    <p class="page-sub">Esquema {{ report.schema }} v{{ report.version }}. {% include "_report_age.html" %}.
-    É o mesmo relatório de <code>python -m ingest status</code>; desatualizado segue a política
-    definida ({{ report.staleness_policy.meaning }}), avaliada sobre {{ report.staleness_policy.judged_on }}.</p>
+    <p class="eyebrow">Operação de dados</p>
+    <h1>Estado do pipeline</h1>
+    <p class="page-sub">Esquema {{ report.schema }} v{{ report.version }}. {{ report_age(report, report_age_s, status_ttl_s) }}
+    É o mesmo relatório de <code>python -m ingest status</code>. A desatualização segue a última
+    confirmação atual, incluindo uma nova recolha com os mesmos bytes ou valores; séries só
+    legado ficam sempre desatualizadas.</p>
   </div>
   <div class="page-actions">
     <a class="btn btn-outline-secondary" href="{{ base }}/queue"><i class="icon icon-list-check" aria-hidden="true"></i> Abrir fila de revisão</a>
@@ -70,17 +72,18 @@
 <section class="card">
   <div class="card-header">
     <h2 class="card-title">Camada calculada</h2>
-    <a class="btn btn-sm btn-ghost-secondary" href="{{ base }}/derived">Ver calculadas</a>
+    <a class="btn btn-sm btn-ghost-secondary" href="{{ base }}/derived">Ver séries calculadas</a>
   </div>
   <div class="card-body">
     <p id="derived-line">
-      {{ dv.active_series }} active derived series, {{ dv.served_values }} served values
+      {{ dv.active_series }} série{% if dv.active_series != 1 %}s{% endif %} calculada{% if dv.active_series != 1 %}s{% endif %} ativa{% if dv.active_series != 1 %}s{% endif %},
+      {{ dv.served_values }} valor{% if dv.served_values != 1 %}es{% endif %} servido{% if dv.served_values != 1 %}s{% endif %}
       {% include "_calc_badge.html" %};
-      <span{% if dv.stale %} class="bad"{% endif %}>stale {{ dv.stale }}</span>,
-      never computed {{ dv.never_computed }};
-      last run {% if dv.last_run_id is not none %}{{ dv.last_run_id }}
-      (<span{% if dv.last_run_state == "failed" %} class="bad"{% endif %}>{{ dv.last_run_state }}</span>, {{ dv.last_run_at }}){% else %}none{% endif %};
-      <span{% if dv.failed_runs_7d %} class="bad"{% endif %}>failed runs 7 d {{ dv.failed_runs_7d }}</span>.
+      <span{% if dv.stale %} class="bad"{% endif %}>desatualizadas {{ dv.stale }}</span>,
+      nunca calculadas {{ dv.never_computed }};
+      última execução {% if dv.last_run_id is not none %}{{ dv.last_run_id }}
+      (<span{% if dv.last_run_state == "failed" %} class="bad"{% endif %}>{{ op.run_state(dv.last_run_state) }}</span>, {{ time(dv.last_run_at) }}){% else %}nenhuma{% endif %};
+      <span{% if dv.failed_runs_7d %} class="bad"{% endif %}>execuções falhadas em 7 d {{ dv.failed_runs_7d }}</span>.
     </p>
   </div>
 </section>
@@ -100,14 +103,14 @@
 <td><a href="{{ base }}/series?source={{ s.name | urlencode }}">{{ s.name }}</a></td>
 <td class="num">{{ s.active_series }}</td>
 <td class="num">{{ s.inactive_series }}</td>
-<td>{% if s.blockers %}<span class="badge sev-info">{{ s.blockers | join(", ") }}</span>{% else %}-{% endif %}</td>
+<td>{% if s.blockers %}<span class="badge sev-info" data-blocker="{{ s.blockers | join(' ') }}">{{ op.blockers(s.blockers) }}</span>{% else %}-{% endif %}</td>
 <td class="num{% if s.stale %} bad{% endif %}">{{ s.stale }}</td>
 <td class="num">{{ s.never_fetched }}</td>
 <td class="num">{{ s.never_verified }}</td>
-<td>{{ s.latest_attempt or "-" }} ({{ s.latest_attempt_state or "-" }})</td>
-<td>{{ s.last_verified or "nunca" }}</td>
-<td>{{ s.last_confirmed_current or "nunca" }}</td>
-<td>{{ s.real_data_fetched_at or "nenhum" }}</td>
+<td>{{ time(s.latest_attempt) }}{% if s.latest_attempt_state %} ({{ op.run_state(s.latest_attempt_state) }}){% endif %}</td>
+<td>{{ time(s.last_verified, "nunca") }}</td>
+<td>{{ time(s.last_confirmed_current, "nunca") }}</td>
+<td>{{ time(s.real_data_fetched_at, "nenhum") }}</td>
 <td>{% if s.datasets %}{{ s.scheduler_retrying }} em repetição (máx. {{ s.scheduler_max_streak }}),
 {{ s.scheduler_running }} em curso/interrompidas{% else %}-{% endif %}</td>
 <td class="mono">{{ s.events_24h | as_json if s.events_24h else "-" }}</td>
@@ -127,7 +130,7 @@
 <tbody>
 {% for p in s.pending_runs %}
 <tr><td class="num">{{ p.run_id }}</td><td>{{ p.dataset }}</td><td>{{ p.input_origin }}</td>
-<td>{{ p.started_at }}</td>
+<td>{{ time(p.started_at) }}</td>
 <td>{% if p.stale %}<span class="bad">PARADA</span>: resolver com
 <code>python -m ingest verify {{ p.run_id }}</code>{% endif %}</td></tr>
 {% endfor %}
@@ -141,12 +144,12 @@
 <tbody>
 {% for d in s.datasets %}
 <tr><td>{{ d.label }}</td>
-<td{% if d.latest_state and d.latest_state != "verified" %} class="bad"{% endif %}>{{ d.latest_state or "sem tentativa" }}</td>
-<td>{{ d.latest_attempt or "-" }}</td><td>{{ d.input_origin or "-" }}</td>
+<td{% if d.latest_state and d.latest_state != "verified" %} class="bad"{% endif %}>{{ op.run_state(d.latest_state) if d.latest_state else "sem tentativa" }}</td>
+<td>{{ time(d.latest_attempt) }}</td><td>{{ d.input_origin or "-" }}</td>
 <td>{{ d.verifier_channel or "-" }}</td>
-<td>{{ d.scheduler.last_attempt_state if d.scheduler else "-" }}</td>
+<td>{{ op.run_state(d.scheduler.last_attempt_state) if d.scheduler else "-" }}</td>
 <td class="num">{{ d.scheduler.failure_streak if d.scheduler else "-" }}</td>
-<td>{{ (d.scheduler.next_eligible_at or "agora") if d.scheduler else "-" }}</td></tr>
+<td>{{ (time(d.scheduler.next_eligible_at, "agora")) if d.scheduler else "-" }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>

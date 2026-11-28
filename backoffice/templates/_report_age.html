@@ -1,1 +1,15 @@
-status report generated {{ report.generated_at }} ({{ report_age_s }} s ago; reused for up to {{ status_ttl_s }} s)
+{# Readable dates keep the exact stored instant in `datetime` (and `title`). A missing
+   value is the caller's word ("nunca", "nenhum"), never a fabricated date. #}
+{% macro time(value, missing="-") -%}
+{%- if value -%}
+<time datetime="{{ value }}" title="{{ value }}">{{ value | display_time }}</time>
+{%- else -%}
+{{ missing }}
+{%- endif -%}
+{%- endmacro %}
+
+{# The cached status report's age is one component, so every page says it the same way. #}
+{% macro report_age(report, age_seconds, ttl_seconds) -%}
+Relatório de estado gerado em {{ time(report.generated_at) }}, há {{ age_seconds }} s
+(reutilizado até {{ ttl_seconds }} s).
+{%- endmacro %}

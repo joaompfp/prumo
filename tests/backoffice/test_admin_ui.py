@@ -47,10 +47,10 @@ def test_shell_loads_only_local_css_font_and_icons(env):
 def test_navigation_is_content_first_and_marks_legacy_editorial(env):
     html = env.client().get("/").text
     nav = _nav(html)
-    for label in ("Página inicial", "Páginas e gráficos", "Editorial",
-                  "Visão geral", "Fila de revisão", "Séries", "Calculadas"):
+    for label in ("Página inicial pública", "Páginas e gráficos", "Editorial",
+                  "Estado do pipeline", "Fila de revisão", "Séries", "Séries calculadas"):
         assert label in nav, label
-    assert nav.index("Página inicial") < nav.index("Visão geral")
+    assert nav.index("Página inicial pública") < nav.index("Estado do pipeline")
     assert re.search(r'class="nav-link[^"]*is-legacy[^"]*" href="/editorial".*?</a>', nav, re.S)
     assert re.search(r'class="[^"]*tag-legacy[^"]*">legado</span>', nav)
     assert 'href="/cms/home"' in nav

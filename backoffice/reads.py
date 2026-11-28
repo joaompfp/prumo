@@ -31,6 +31,7 @@ from presentation import (
     caveat_text,
     derived_title,
     describe_formula,
+    operator,
     unit_text,
 )
 
@@ -94,16 +95,8 @@ def queue(db: Db, specs: list[SeriesSpec], report: StatusReport, now: datetime) 
 
 
 def status_label(st: SeriesStatus) -> str:
-    """One honest word for a series' state, from ingest.status (never re-derived here)."""
-    if st.stale_reason == "never_fetched":
-        return "never fetched"
-    if st.stale_reason == "never_verified":
-        return "never verified"
-    if st.availability == "legacy-unverified":
-        return "legacy only (unverified)"
-    if st.stale_reason == "pinned_bundle_only":
-        return "stale (pinned bundle only)"
-    return "stale" if st.stale else "verified, current"
+    """One honest PT-PT phrase for a series' state, from ingest.status codes."""
+    return operator.series_state(st.availability, st.stale, st.stale_reason)
 
 
 def series_statuses(report: StatusReport) -> dict[str, SeriesStatus]:
@@ -157,8 +150,6 @@ def filter_specs(specs: list[SeriesSpec], *, source: str = "", theme: str = "",
 
 
 # --- derived layer (project 3) -------------------------------------------------------------
-DERIVED_STATE_LABEL = {"no_base_data": "no base data", "never_computed": "never computed",
-                       "stale": "stale", "current": "current", None: "inactive"}
 
 
 def _with_text(s: dict) -> dict:
@@ -194,7 +185,8 @@ def derived_list(db: Db) -> list[dict]:
                    | {"served_values": st["served_values"] if st else 0,
                       "stale": state == "stale",
                       "last_covered_at": st["last_covered_at"] if st else None,
-                      "state": DERIVED_STATE_LABEL[state]})
+                      "state": state,
+                      "state_text": operator.derived_state(state)})
     return out
 
 
