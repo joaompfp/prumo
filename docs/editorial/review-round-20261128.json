@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "kind": "chart",
+      "slug": "credito-e-taxa",
+      "expected_revision": 9,
+      "expected_sha256": "78e7899c9e1aa3db03f0ba79d7ed90279ea032b2bfa385b12cd7f2cea6e30d54",
+      "body": {
+        "axes": [
+          0,
+          1
+        ],
+        "base": null,
+        "comparison_group": "portugal",
+        "day": null,
+        "frequency": "original",
+        "note": "Euribor a doze meses da área do euro e stock de crédito à habitação em Portugal, com periodicidade mensal.\n\nA Euribor é um dos indexantes utilizados nos contratos; não é a prestação nem a taxa efetiva paga pelas famílias. O stock mede o montante emprestado em fim de período, não novas operações.\n\nAs escalas são independentes: percentagem e milhões de euros. A sobreposição permite comparar trajetórias, não grandezas ou causalidade.",
+        "scale": "dual",
+        "series_a": "bportugal.euribor_12m.EA",
+        "series_b": "bportugal.credit_housing.PT",
+        "series_extra": [],
+        "title": "Taxa e crédito à habitação",
+        "transform": "original",
+        "window": "max"
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "divida-publica",
+      "expected_revision": 15,
+      "expected_sha256": "c909b50c069f8695ab1ed5e5e9d44823054b433246896078d18e41ae2c356395",
+      "body": {
+        "axes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "countries",
+        "day": null,
+        "frequency": "original",
+        "note": "Dívida bruta consolidada das administrações públicas na ótica de Maastricht, em percentagem do PIB, nos países selecionados.\n\nA dívida é um stock no fim do período. O rácio relaciona esse stock com o PIB nominal anual; pode variar por alterações de qualquer dos termos.\n\nNão é o défice anual, o juro das obrigações ou a despesa com juros. A comparação não mede isoladamente o custo de financiamento.",
+        "scale": "single",
+        "series_a": "eurostat.gov_debt_pct_gdp.PT",
+        "series_b": "eurostat.gov_debt_pct_gdp.ES",
+        "series_extra": [
+          "eurostat.gov_debt_pct_gdp.FR",
+          "eurostat.gov_debt_pct_gdp.DE",
+          "eurostat.gov_debt_pct_gdp.IT"
+        ],
+        "title": "Dívida pública",
+        "transform": "original",
+        "window": "max"
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "eletricidade-domestica",
+      "expected_revision": 13,
+      "expected_sha256": "4246b44068d00e3777d66a6f15e8db096eded471baaf8c77316602d7c232b3a5",
+      "body": {
+        "axes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "countries",
+        "day": null,
+        "frequency": "original",
+        "note": "Preço médio semestral da eletricidade doméstica, em euros por kWh, nos países selecionados.\n\nO Eurostat usa a mesma banda de consumo anual de 2 500 a 4 999 kWh, com impostos e taxas incluídos. São médias publicadas, não ofertas atuais de contratos.\n\nNão corresponde à média de todas as bandas, à fatura de uma casa concreta ou ao esforço em função do rendimento.",
+        "scale": "single",
+        "series_a": "eurostat.electricity_price_household.PT",
+        "series_b": "eurostat.electricity_price_household.ES",
+        "series_extra": [
+          "eurostat.electricity_price_household.FR",
+          "eurostat.electricity_price_household.DE",
+          "eurostat.electricity_price_household.IT"
+        ],
+        "title": "Preço da eletricidade doméstica",
+        "transform": "original",
+        "window": "max"
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "eletricidade-portugal-espanha-ue",
+      "expected_revision": 16,
+      "expected_sha256": "ad652e19fe11e122df732a80274e1fb8b79ee91abe225cd748edfd65dd0fa6e5",
+      "body": {
+        "axes": [
+          0,
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "countries",
+        "frequency": "original",
+        "note": "Preço médio semestral em euros por kWh, para consumo doméstico anual entre 2 500 e 4 999 kWh, com impostos incluídos. Usa a mesma banda de consumo em todas as geografias. Não é uma tarifa atual, uma fatura familiar, uma média de todas as bandas ou uma medida de esforço em função do rendimento. A UE é um agregado estatístico, não outro país.",
+        "scale": "single",
+        "series_a": "eurostat.electricity_price_household.PT",
+        "series_b": "eurostat.electricity_price_household.ES",
+        "series_extra": [
+          "eurostat.electricity_price_household.EU27"
+        ],
+        "title": "Eletricidade doméstica: Portugal, Espanha e União Europeia",
+        "transform": "original",
+        "window": "10y",
+        "notebook_example": true
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "euribor-e-inflacao",
+      "expected_revision": 8,
+      "expected_sha256": "bdc0bcf2d18cf9b1a218df69b4d0ceb1eb77795a550693c8f61f3ed1e664c22e",
+      "body": {
+        "axes": [
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "portugal",
+        "day": null,
+        "frequency": "original",
+        "note": "Euribor a três meses da área do euro e inflação homóloga do IHPC de Portugal, em percentagem e com periodicidade mensal.\n\nAs geografias e os conceitos diferem: a Euribor é um indexante interbancário e o IHPC mede a variação dos preços de um cabaz.\n\nA leitura conjunta não estima a transmissão da política monetária nem demonstra uma relação causal entre as séries.",
+        "scale": "single",
+        "series_a": "bportugal.euribor_3m.EA",
+        "series_b": "ine.hicp_yoy.PT",
+        "series_extra": [],
+        "title": "Euribor e inflação",
+        "transform": "original",
+        "window": "max"
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "inflacao-e-desemprego",
+      "expected_revision": 7,
+      "expected_sha256": "3fc179678fb6e4e145fd5f2fd382f3966e84c9914f00391f20629446985ef818",
+      "body": {
+        "axes": [
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "portugal",
+        "day": null,
+        "frequency": "original",
+        "note": "Evolução conjunta da inflação homóloga medida pelo IHPC e da taxa de desemprego em Portugal.\n\nAs duas séries são mensais e expressas em percentagem, publicadas pelo INE. A taxa de desemprego é ajustada de sazonalidade.\n\nA sobreposição permite observar períodos de convergência e divergência. Não pressupõe uma relação causal, inversa ou estável entre os indicadores.",
+        "scale": "single",
+        "series_a": "ine.hicp_yoy.PT",
+        "series_b": "ine.unemployment_monthly.PT",
+        "series_extra": [],
+        "title": "Inflação e desemprego",
+        "transform": "original",
+        "window": "max",
+        "notebook_example": true
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "nascimentos-obitos-portugal",
+      "expected_revision": 29,
+      "expected_sha256": "9e43e5882a66d9d34d1f4d7605fbb589332c74b05c264be0448d720c1982a7dc",
+      "body": {
+        "axes": [
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "portugal",
+        "frequency": "original",
+        "note": "Contagens anuais de nados-vivos e óbitos, segundo as séries do INE. A distância entre linhas ajuda a ler o saldo natural, que este gráfico não calcula. Não mede saldo migratório, imigração, emigração ou variação total da população; para esses temas são necessárias séries próprias. Verificar as definições de residência nas fontes antes de combinar com outro universo.",
+        "scale": "single",
+        "series_a": "ine.live_births.PT",
+        "series_b": "ine.deaths.PT",
+        "series_extra": [],
+        "title": "Nados-vivos e óbitos em Portugal",
+        "transform": "original",
+        "window": "10y",
+        "notebook_example": true
+      }
+    },
+    {
+      "kind": "chart",
+      "slug": "pib-por-habitante",
+      "expected_revision": 14,
+      "expected_sha256": "a62b148115f4c89e9839c3b1d5de36ffec37879410d2c27be26e82aaec58bac3",
+      "body": {
+        "axes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "base": null,
+        "comparison_group": "countries",
+        "day": null,
+        "frequency": "original",
+        "note": "Produto interno bruto por habitante a preços correntes, em euros, nos países selecionados.\n\nOs valores são nominais e não corrigem diferenças de preços entre países ou a repartição do rendimento. Uma subida nominal pode refletir preços e não apenas volume.\n\nO PIB por habitante não é o rendimento disponível de cada família nem uma medida de bem-estar em paridades de poder de compra.",
+        "scale": "single",
+        "series_a": "eurostat.gdp_per_capita_eur.PT",
+        "series_b": "eurostat.gdp_per_capita_eur.ES",
+        "series_extra": [
+          "eurostat.gdp_per_capita_eur.FR",
+          "eurostat.gdp_per_capita_eur.DE",
+          "eurostat.gdp_per_capita_eur.IT"
+        ],
+        "title": "PIB por habitante",
+        "transform": "original",
+        "window": "max"
+      }
+    },
+    {
+      "kind": "page",
+      "slug": "inicio",
+      "expected_revision": 6,
+      "expected_sha256": "56d72b2fbfc50ba3cd59ffdf1860732cd3e382e09cbfce25b485baf451c5c482",
+      "body": {
+        "blocks": [
+          {
+            "actions": [],
+            "counts": true,
+            "eyebrow": "Dados oficiais · proveniência verificada",
+            "freshness": true,
+            "note": "Conjuntos verificados por amostragem. Leitura abreviada, com acesso aos valores originais.",
+            "search": true,
+            "title": "Estatísticas oficiais, com a proveniência à vista.",
+            "type": "hero"
+          },
+          {
+            "note": "Portugal. Leitura arredondada; o valor original acompanha cada série.",
+            "title": "Números em destaque",
+            "type": "heading"
+          },
+          {
+            "derived_key": null,
+            "label": "Inflação (IHPC)",
+            "series_id": "ine.hicp_yoy.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.unemployment_monthly.PT.yoy_change",
+            "label": "Desemprego",
+            "series_id": "ine.unemployment_monthly.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.ipi_seasonal_cae_TOT.PT.yoy_change_pct",
+            "label": "Produção industrial",
+            "series_id": "ine.ipi_seasonal_cae_TOT.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.cci.PT.period_change",
+            "label": "Confiança dos consumidores",
+            "series_id": "eurostat.cci.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": null,
+            "label": "Confiança da indústria",
+            "series_id": "ine.conf_manufacturing.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.credit_consumer.PT.yoy_change_pct",
+            "label": "Crédito ao consumo",
+            "series_id": "bportugal.credit_consumer.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.deposits_households.PT.yoy_change_pct",
+            "label": "Depósitos das famílias",
+            "series_id": "bportugal.deposits_households.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.pt_10y.PT.yoy_change",
+            "label": "Juro das OT a 10 anos",
+            "series_id": "bportugal.pt_10y.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.population.PT.yoy_change_pct",
+            "label": "População residente",
+            "series_id": "ine.population.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.live_births.PT.yoy_change_pct",
+            "label": "Nados-vivos",
+            "series_id": "ine.live_births.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": "derived.exports_monthly.PT.yoy_change_pct",
+            "label": "Exportações de bens",
+            "series_id": "ine.exports_monthly.PT",
+            "type": "card"
+          },
+          {
+            "derived_key": null,
+            "label": "Eletricidade doméstica",
+            "series_id": "eurostat.electricity_price_household.PT",
+            "type": "card"
+          },
+          {
+            "note": "Todo o catálogo, por assunto.",
+            "themes": [
+              "economy",
+              "demography",
+              "energy"
+            ],
+            "title": "Temas",
+            "type": "themes"
+          },
+          {
+            "action": {
+              "href": "/metodologia",
+              "label": "Ler a metodologia completa"
+            },
+            "steps": [
+              {
+                "label": "Recolha",
+                "text": "O ficheiro original é guardado intacto, com o endereço, a hora e o resumo criptográfico (SHA-256)."
+              },
+              {
+                "label": "Validação",
+                "text": "Unidade, período, sinal e duplicados são verificados antes de qualquer valor ser aceite."
+              },
+              {
+                "label": "Verificação independente",
+                "text": "Uma amostra aleatória do conjunto é comparada com outra via da mesma instituição. Exige coincidência de todos os valores da amostra; não é uma comparação individual exaustiva."
+              }
+            ],
+            "title": "A cadeia de verificação",
+            "type": "verification"
+          },
+          {
+            "action": {
+              "href": "/fontes",
+              "label": "Licenças, atribuições e fontes em avaliação"
+            },
+            "note": "",
+            "title": "Instituições publicadas",
+            "type": "sources"
+          }
+        ],
+        "compact": true,
+        "initial_cards": 4,
+        "introduction": "",
+        "section": "general",
+        "title": "Início"
+      }
+    }
+  ]
+}

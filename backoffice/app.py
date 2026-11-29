@@ -1,8 +1,8 @@
-"""The backoffice web app: server-rendered, strictly read-only, GET/HEAD routes only.
+"""The backoffice: read-only statistics and restricted, audited editorial writes.
 
-Every page reads through ingest.db.read_db_readonly (mode=ro, query_only, never migrates or
-creates the file). A missing database or a schema that differs from this code is answered
-with HTTP 503 and the refusal message, exactly like `python -m ingest status`.
+Data pages use ingest.db.read_db_readonly and never create or migrate a store. Guarded CMS
+handlers write only editorial tables, with separate draft and published revisions. An absent
+or incompatible database returns HTTP 503; the worker alone applies schema migrations.
 """
 import json
 import logging

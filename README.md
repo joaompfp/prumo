@@ -1,120 +1,99 @@
 # Prumo
 
-Prumo is rebuilding its base-data layer for Portuguese, European and world statistics.
-The Python `ingest/` pipeline stores publisher responses and validated observations in
-SQLite, with independent sampled verification and licence-gated queryability.
+Prumo is a public statistics tool for Portuguese, European and world data, with
+publisher evidence and independently sampled verification. It runs at
+[joao.date/dados](https://joao.date/dados/) and [cae.joao.date](https://cae.joao.date/).
 
-The maintenance web app and ingestion worker are already deployed on f0nix. The public
-sites, `https://cae.joao.date/` and `https://joao.date/dados/`, remain in "Em manutenção"
-until the later UI revamp. The retired dashboard is recoverable at the Git tag
-`legacy-ui-final`; its chart sections and data API are not current interfaces.
+The public site includes a searchable catalogue, published comparisons, thematic
+pages and a stateless Caderno. The Caderno keeps up to twelve series in its URL
+and plots up to six with explicit scales, frequencies and reviewed transformations.
+Published pages, the homepage and comparisons are authored in the private CMS.
 
-Task 18's real 24-hour observation remains open. Deployment does not close that gate
-or constitute final owner acceptance of Project 1. See the [current handoff](docs/superpowers/handoff/HANDOFF.md)
-and [operations](docs/data/operations.md) for the dated checkpoint and remaining gates.
+## Architecture and boundaries
 
-## Documentation
+| Component | Responsibility |
+|---|---|
+| `ingest/sources/`, `ingest/verifiers/` | Publisher collection and independent verification channels |
+| `ingest/db.py`, `ingest/migrations/` | SQLite persistence, eligibility and versioned schema |
+| `ingest/scheduler.py`, `ingest/cadence.py` | Scheduled collection and persisted retry state |
+| `registry/core.yaml` | Native definitions, active roles and source permissions |
+| `app/reads.py`, `app/cms_reads.py` | Public read models from one read-only snapshot |
+| `app/main.py`, `app/templates/` | Server-rendered GET/HEAD public routes |
+| `app/formatting.py`, `presentation/` | Reader precision, units, labels and operator text |
+| `backoffice/`, `ingest/cms.py` | Authenticated editing, atomic publication and immutable revisions |
+| `static/`, `assets/` | Pinned local Bootstrap/Tabler, fonts, SVG and modular ECharts |
 
-- [Documentation map](DOCS_MAP.md): current entrypoints and historical references.
-- [Methodology](docs/data/methodology.md): raw, validated and served stages, precision,
-  vintages, flags and the limits of sampled verification.
-- [Source catalogue](docs/data/sources.md): registry-generated licences, attribution,
-  primary-series identifiers and reviewed independent channels.
-- [Operations](docs/data/operations.md): deployed f0nix paths, status, worker ownership,
-  manual-write procedure and observation acceptance.
-- [Manual refresh](docs/data/manual-refresh.md): original-response capture and offline
-  bundle rules for World Bank and E-REDES.
-- [Handoff](docs/superpowers/handoff/HANDOFF.md): controller-owned decisions and review status.
+The worker alone applies migrations. Public SQLite reads are strictly read-only,
+including shared-memory handling, and only eligible verified observations are
+served. The Admin is protected by Authelia plus a trusted-proxy contract. It can
+write only editorial tables; saving a draft never edits statistical observations.
+Preview is private and static. It deliberately uses SVG without executable scripts.
+
+There is no React/SPA requirement, external CDN, visitor account, cookie or tracking.
+Normal reader values use at most four significant figures; explicit scales and
+original-value disclosures distinguish readable figures from exact publisher tokens.
+Calculations, chart geometry and original exports retain full precision.
 
 ## Local setup
 
-Terminology: HTTP means Hypertext Transfer Protocol; API means application programming
-interface; JSON means JavaScript Object Notation; CLI means command-line interface;
-SQL means Structured Query Language. Publisher identities are in the source catalogue.
-
-Python 3.12 is the deployed image baseline. From the repository root:
+Python 3.12 is the image baseline. From a clean checkout:
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.txt -r requirements-dev.txt ruff
 .venv/bin/python -m ingest --help
-.venv/bin/python -m ingest run --help
-.venv/bin/python -m ingest capture --help
 .venv/bin/python -m ingest.scheduler --help
 ```
 
-Help does not fetch sources or open the data store. A local maintenance app needs no
-populated database:
+The help commands do not fetch data. Start the public reader against an isolated,
+schema-current SQLite database or a consistent online backup of an authorized store:
 
 ```bash
-.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080
+export PRUMO_DB_PATH="$HOME/.hermes/cache/scratch/prumo-local/prumo.sqlite3"
+mkdir -p "$(dirname "$PRUMO_DB_PATH")"
+.venv/bin/python -c 'import os; from ingest.db import open_db; db = open_db(os.environ["PRUMO_DB_PATH"]); db.close()'
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
-GET `/healthz` returns `{"status":"ok"}`. Other non-static GET paths return the
-maintenance page, including old `/api/*` paths and `/docs`; there is no public data API
-or interactive API documentation. `/static` serves only the maintenance page's favicon
-(the legacy UI assets are recoverable at the `legacy-ui-final` tag). Health reports
-web-process availability, not ingestion freshness. HEAD on `/`, `/healthz` and the
-maintenance routes returns 200, for uptime probes.
-
-## Runtime layout
-
-| Path | Responsibility |
-|---|---|
-| `ingest/sources/` | Publisher-specific fetching and parsing |
-| `ingest/verifiers/` | Independently parsed publisher channels |
-| `ingest/pipeline.py`, `ingest/verify.py` | Raw capture, validation and sampled verification |
-| `ingest/db.py`, `ingest/migrations/` | SQL access and versioned SQLite schema |
-| `ingest/cli.py`, `ingest/operations.py` | Command-line interface and dataset-group policy |
-| `ingest/scheduler.py`, `ingest/cadence.py` | Serial refresh, persisted retry state and cadence |
-| `registry/core.yaml` | Authoritative source and series definitions, including inactive entries |
-| `app/main.py`, `static/` | Maintenance-only HTTP app and its favicon |
-| `deploy/prumo-ingest.yml` | Worker definition installed in the f0nix infrastructure stack |
-| `tests/ingest/` | Offline pipeline, adapter, verifier and CLI tests; opt-in live tests |
-
-Retained `collectors/`, scripts, seeds and archived documentation are historical or
-unresolved integrations, not the deployed ingestion entrypoint. The runtime image has
-no DuckDB dependency. Do not regenerate `registry/core.yaml` from a legacy proposal or
-remove retained data to make the documentation look current.
-
-## Commands and paths
-
-`python -m ingest` provides `docs`, `run`, `capture`, `status`, `verify`,
-`import-legacy` and `replay`. `python -m ingest docs` renders the source catalogue
-to stdout without network or database access; `python -m ingest --registry PATH docs`
-selects a custom registry. The catalogue is generated, not edited by hand. Consult
-subcommand help before a write. `run --dry-run` still performs real
-network fetching in an isolated temporary database. `replay` is a fresh re-fetch, not
-reconstruction of missing historical vintages. Bundle imports are offline but write
-the selected destination database.
-
-Production uses `/data/prumo.sqlite3` and `/data/raw`, shared by `prumo` and
-`prumo-ingest` on f0nix. The worker reads `PRUMO_DB_PATH`; the ingestion CLI's database
-override is still `PRUMO_DB`. Both support `PRUMO_RAW_DIR`. For operator CLI commands,
-pass global `--db` and `--raw-dir` explicitly before the subcommand, as shown in
-[operations](docs/data/operations.md). Local experiments must use separate paths.
-
-A registry licence grant and successful verification are separate requirements. FRED,
-OECD and REN remain legally withheld; DGEG remains inactive and not verifiable under
-its current definitions. [Licence decisions](registry/licences-todo.md) and
-[unverifiable definitions](registry/unverifiable.md) retain the unresolved cases.
+Initialization above creates an empty local database and does not fetch or invent
+statistics. `/healthz` reports process readiness. Data routes require verified
+eligible observations; a missing/incompatible database returns 503, unknown or
+unpublished content returns 404, malformed Caderno settings return a recoverable
+400. Never initialize, migrate or copy a live database main file through a reader.
 
 ## Tests and lint
 
-Test-only packages are in `requirements-dev.txt`, which the production image never installs.
-
 ```bash
-.venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest tests -q
-.venv/bin/ruff check app/ ingest/
+.venv/bin/ruff check app/ ingest/ presentation/ backoffice/ tests/
 ```
 
-Ruff is a development/CI tool, installed separately from `requirements.txt`. Default
-pytest configuration deselects live tests; invoking live collection requires explicit
-scope. For documentation-only changes, use focused link, shell syntax, help and
-relevant contract checks rather than repeating the controller's full suite.
+Default pytest selection excludes network tests. Browser tests require an installed
+Chromium and the matching Playwright development dependency; hosted skips do not
+establish browser acceptance. Use the actual CMS lifecycle and rendered text in
+regression tests, not merely HTTP status or selected template names.
 
-Deployment and independent manual writes require separate owner authorization. Use
-the f0nix `dc-web-*` aliases and the [operations runbook](docs/data/operations.md);
-never start a second writer alongside the scheduler. No push alerts or automatic
-backups are part of this pipeline.
+## Documentation and operation
+
+- [Documentation map](DOCS_MAP.md)
+- [Methodology and sampled-verification limits](docs/data/methodology.md)
+- [Source catalogue and permissions](docs/data/sources.md)
+- [CMS authoring and private preview](docs/data/cms.md)
+- [Review-round interface and export contracts](docs/data/review-round-20261128.md)
+- [Numerical display](docs/data/numeric-display.md)
+- [Caderno](docs/data/notebook.md)
+- [Operations and recovery](docs/data/operations.md)
+- [Original-response manual refresh](docs/data/manual-refresh.md)
+- [Current technical handoff](docs/superpowers/handoff/HANDOFF.md)
+
+Production is on f0nix. Use its established `dc-web-*` aliases and verify live
+mounts, exact image, recovery point and service-specific behavior. A UI-only release
+updates public web and Admin's preview consumer, not ingestion. Operator CLI commands
+must specify `--db /data/prumo.sqlite3 --raw-dir /data/raw` before the subcommand.
+Do not run an independent writer alongside the scheduler.
+
+Collection, sampled agreement, redistribution rights and operational acceptance are
+separate gates. REN/FRED/OECD rights, DGEG definitions and the historical worker
+incident are not resolved by a UI release. Refer to the dated handoff for evidence.
+The retired dashboard and its DuckDB interfaces remain historical at the
+`legacy-ui-final` tag; they are not the current runtime or public API.

@@ -1,8 +1,8 @@
 # Prumo documentation map
 
-The current system is the SQLite base-data pipeline and maintenance-only web app.
-Task 18 is deployed on f0nix; its real 24-hour observation and final project acceptance
-remain open. The [handoff](docs/superpowers/handoff/HANDOFF.md) owns progress and gates.
+The current system is the SQLite data pipeline, public statistics application and
+authenticated editorial CMS. The [handoff](docs/superpowers/handoff/HANDOFF.md) distinguishes
+installed releases, implementation candidates and independent operational gates.
 Historical dashboard documents below are retained references, not current instructions.
 
 ## Current entrypoints
@@ -14,7 +14,10 @@ Historical dashboard documents below are retained references, not current instru
 | [Source catalogue](docs/data/sources.md) | Generated registry metadata, primary identifiers and reviewed independent channels |
 | [Operations](docs/data/operations.md) | Actual f0nix services/paths, status, manual-write safety and open observation |
 | [Manual refresh](docs/data/manual-refresh.md) | Original World Bank/E-REDES bundles, offline import semantics and return codes |
-| [Agent context](CLAUDE.md) | Agent instructions; human-prefix refresh awaits protected-file approval, with generated graph text retained |
+| [CMS](docs/data/cms.md) | Editorial pages, charts, atomic publication, immutable revisions and private static preview |
+| [Caderno](docs/data/notebook.md) | Reader selections and shareable analytical settings |
+| [Numerical display](docs/data/numeric-display.md) | Four significant figures, source tokens and explicit original values |
+| [Agent context](CLAUDE.md) | Protected instructions; historical maintenance copy needs separately approved correction |
 | [Local development constraints](AGENTS.md) | Repository instructions |
 
 For source or adapter work, read the methodology and registry decisions before changing
@@ -45,9 +48,11 @@ collector commands. The web health endpoint does not report source freshness.
   text/Decimal handling and reviewed flag mappings.
 - `ingest/operations.py`, `ingest/cli.py`: grouping and operator command semantics.
 - `ingest/scheduler.py`, `ingest/cadence.py`: deployed serial worker and shared refresh policy.
-- `app/main.py`: maintenance GET/HEAD routes, favicon-only static mount and `/healthz`.
-- `tests/ingest/`, `tests/test_maintenance.py`, `tests/test_docker_contract.py`: offline
-  regression coverage and image/runbook contracts.
+- `app/main.py`, `app/reads.py`, `app/cms_reads.py`: read-only public routes and snapshot models.
+- `backoffice/`, `ingest/cms.py`: authenticated editorial writes and publication contracts.
+- `presentation/`, `app/formatting.py`: public/operator labels, precision and units.
+- `tests/app/`, `tests/backoffice/`, `tests/ingest/`: route, browser, CMS and data regressions.
+- `tests/test_docker_contract.py`: image and operational contracts.
 
 ## Historical references
 

@@ -1,4 +1,4 @@
-"""The public Prumo site: server-rendered, read-only, no JavaScript.
+"""The public Prumo site: server-rendered, read-only and progressively enhanced.
 
 Every page reads through `ingest.db.read_db_readonly`, which opens the database strictly
 read-only and refuses a schema that does not match this code (HTTP 503, like `ingest status`).

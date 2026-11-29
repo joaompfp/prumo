@@ -1,0 +1,67 @@
+# Prumo public edge. Installed separately from the protected Admin router.
+# App responses decide robots per resource; private services retain their own chain.
+http:
+  routers:
+    prumo-cae:
+      rule: "Host(`cae.joao.date`)"
+      entryPoints: [websecure]
+      middlewares: [prumo-prefix-sanitize, prumo-public]
+      service: prumo-f0nix-svc
+      tls:
+        certResolver: dns-cloudflare
+    prumo-dados-root:
+      rule: "Host(`joao.date`) && Path(`/dados`)"
+      entryPoints: [websecure]
+      middlewares: [prumo-root-canonical]
+      service: prumo-f0nix-svc
+      tls:
+        certResolver: dns-cloudflare
+      priority: 51
+    prumo-dados:
+      rule: "Host(`joao.date`) && (Path(`/dados`) || PathPrefix(`/dados/`))"
+      entryPoints: [websecure]
+      middlewares: [prumo-prefix-sanitize, prumo-strip-dados, prumo-public]
+      service: prumo-f0nix-svc
+      tls:
+        certResolver: dns-cloudflare
+      priority: 50
+    prumo-static:
+      rule: "Host(`joao.date`) && PathPrefix(`/static/`)"
+      entryPoints: [websecure]
+      middlewares: [prumo-prefix-sanitize, prumo-public]
+      service: prumo-f0nix-svc
+      tls:
+        certResolver: dns-cloudflare
+      priority: 55
+  middlewares:
+    prumo-prefix-sanitize:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Prefix: ""
+    prumo-root-canonical:
+      redirectRegex:
+        regex: '^https?://joao\.date/dados(\?.*)?$'
+        replacement: 'https://joao.date/dados/${1}'
+        permanent: true
+    prumo-strip-dados:
+      stripPrefix:
+        prefixes: [/dados]
+    prumo-public:
+      chain:
+        middlewares:
+          - middlewares-rate-limit
+          - prumo-public-headers
+          - middlewares-compress
+    prumo-public-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        customResponseHeaders:
+          server: ""
+  services:
+    prumo-f0nix-svc:
+      loadBalancer:
+        servers:
+          - url: "http://100.118.19.6:8088"

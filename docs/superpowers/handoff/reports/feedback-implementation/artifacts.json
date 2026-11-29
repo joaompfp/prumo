@@ -1,0 +1,114 @@
+{
+  "runtime": "b94f486",
+  "test_followup": "ecda4fa",
+  "artifacts": [
+    {
+      "path": "assets/home-390.png",
+      "sha256": "acce97d82edb8061d763f18b6d688d19e3ecba71a087e5bd6e1e7243f0385e85"
+    },
+    {
+      "path": "assets/home-1440.png",
+      "sha256": "fabcd595d771f181b8105104c3d6bc57e1c2c577835cf3d92d249e3e3eb58725"
+    },
+    {
+      "path": "assets/comparison-1440.png",
+      "sha256": "3b4682532021b558633c8285f6a407df7be855ca32d5d68c741449c1ae51e4c8"
+    },
+    {
+      "path": "receipts/controller-focused.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/controller-focused.log",
+      "original_sha256": "7eaeb9737a3bcc987d9fed4f08815fd1aaab91de3c0dfbc028e6cc50e90d00c5",
+      "archive_sha256": "accf5071a5e05add5765922616bc1a423cc357af24c812503c3964b23ed84622"
+    },
+    {
+      "path": "receipts/clean-checkout.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/clean-checkout.log",
+      "original_sha256": "61984af0b32ae7404ae560d6f223bcc81353219707b6a54b62ab47351fc2f980",
+      "archive_sha256": "e33c0690c99098c25a892f64ae80b347ff4fe639810d06f0a511dd0202e98be5"
+    },
+    {
+      "path": "receipts/regression-failures.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/regression-failures.log",
+      "original_sha256": "6629e9537d773c7ae1ab1befb4ab50e441525360d188a4a16315936e9b4a3e02",
+      "archive_sha256": "55599875f32dcde3ada41517dcb79271656a37cbba965f24e7f33ca4f0af2a6d"
+    },
+    {
+      "path": "receipts/regression-correction.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/regression-correction.log",
+      "original_sha256": "04119d7e22a41e6345f35fd6c8324b9fb389111c29e939088aef431dd1113a3c",
+      "archive_sha256": "3c77d3c83ecfe869bbd81f8a7887e0789fcad290a8ab7f6c8c9db735d736ca2b"
+    },
+    {
+      "path": "receipts/secondary-failures.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/secondary-failures.log",
+      "original_sha256": "a83e5fe393cf7c5712c793012fafab96a9fc7b84f937b116dfe517e770b9b0c7",
+      "archive_sha256": "8fc49e592b2b57c4006ea7ebd963f37b34dca699b58a2c7e96b16140d46f44a8"
+    },
+    {
+      "path": "receipts/secondary-correction.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/secondary-correction.log",
+      "original_sha256": "e3189611014a00af53dc3ca177949ca6e7625cc37c5754005a3f4e7aa3c914e1",
+      "archive_sha256": "1bf34b97638f557b2a52d7e64165616a471b020f415ea7648d71450e4ee57916"
+    },
+    {
+      "path": "receipts/browser-first.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/browser-first.log",
+      "original_sha256": "ac5af409ef3c2f0a37cbcc81964925824cc9507711c5503f1f184b5f624d6944",
+      "archive_sha256": "dc0f344732afd76195eef3d8ae3edc81838249d021b09493d159bbc291e25c24"
+    },
+    {
+      "path": "receipts/browser-final.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/browser-final.log",
+      "original_sha256": "cfb5aee968fb4253809abc6b1f81fc08702cb9cf43a5a79244bdac28943ca1bf",
+      "archive_sha256": "18a3a3f50bfd92678bde9333085c9a0b68e26f11f61109f0cbe8ae6f1311e5c4"
+    },
+    {
+      "path": "receipts/browser-final2.log.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/browser-final2.log",
+      "original_sha256": "9a095275ad91acb8594c50bd7857bc079cb0756c3cd3b25668a12ba994328a7e",
+      "archive_sha256": "df05382e280812271a0d02dec5ae7428d1d1ee93a7007195abc761f0ab26c492"
+    },
+    {
+      "path": "receipts/browser-first-acceptance.json.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/browser-first/acceptance.json",
+      "original_sha256": "a7e800635e5914e6d682392d39f63cf210a0e6b159e98f01c69ed99cc27a3feb",
+      "archive_sha256": "d8bddef397b5cd4eed7184e5f9dd6e5cf38d7b9611aee5e0917380bdac520cf8"
+    },
+    {
+      "path": "receipts/browser-final2-acceptance.json.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/browser-final2/acceptance.json",
+      "original_sha256": "321d3974dd8c67937d7776e4c19ec0d1df6bef6cdf8cf45d0a1b257f7a844109",
+      "archive_sha256": "e2da38004bc1718a08ee2a9f08e2d24347698e2b394d047c14c69a4f54e3c8f8"
+    },
+    {
+      "path": "receipts/cms-preservation.json.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/cms-preservation.json",
+      "original_sha256": "4490f5d07e85107134f65aef45770cba17d18576aea59f9afb67b39725484603",
+      "archive_sha256": "0d677f2e77545bd7c68496ebbaa183a23eb07bc48644d6919f133a3b4f11374a"
+    },
+    {
+      "path": "receipts/original-data-invariants.json.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/original-data-invariants.json",
+      "original_sha256": "4d48ffed7265f35510728fe9369b4a55936ce54fd7fa7ac7b0a3866631dff12b",
+      "archive_sha256": "123a46b5d5d85c84a4a04acbfb3b686bfd921587f01796a12881eb3338a2a97f"
+    },
+    {
+      "path": "receipts/original-data-invariants-initial-failure.json.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/original-data-invariants-initial-failure.json",
+      "original_sha256": "7f350579d23eed4e30182cf61c1da5af937fb30cda2e6defdf57b397a8c9ee50",
+      "archive_sha256": "c8987ff9b97efe6a1dc9d80fe1c1344f16b13a3d323a06eacde5e4ee678192a8"
+    },
+    {
+      "path": "receipts/r013-review.md.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/r013-review.md",
+      "original_sha256": "b7687e19ed710c4adf583063b33e5e64b89363d653b6051218d99ae63925f428",
+      "archive_sha256": "9399d8a44c9c86b34f111a13825d347be244c27f22e902736252ad26190cebba"
+    },
+    {
+      "path": "receipts/r245-review.md.gz",
+      "original_path": "/home/joao/reports/prumo-review-round-20261129/r245-review.md",
+      "original_sha256": "5439e98d5328f4ef24f5d5dbeb5c46d922ca1d99a930ee14fa79eee1a96ccdf2",
+      "archive_sha256": "bbf20d313a013e0dd4dbf212d8422f2b88165d51ebd380c0f0e2a519adb44046"
+    }
+  ]
+}
