@@ -1,6 +1,14 @@
 # Prumo image and ingestion operations
 
-## Current compact public component system
+## Current November review-round release
+
+`08172c8` is installed on f0nix from 29/11/2026 22:30:54 UTC. Exact-main CI `46318157430` passed 3,599 tests; the release PR passed on the same tree. Only web and the Admin/static-preview service were recreated. The two live mounts, original-value display, mounted redirects, CSV and Admin forms/previews were verified. The worker, schema `0019_statistics_cms`, authored content and proxy/authentication stayed unchanged. The 15-minute reader observation completed with 30 matching samples and zero reader restarts. [Installed checks and recovery](../superpowers/handoff/reports/feedback-implementation/installed.md).
+
+Recovery: pre-activation checkout `391d12b` with exact old `prumo:rollback-review-round-20261129` and `prumo-backoffice:rollback-review-round-20261129` image tags. Restore both source and images for the bind-mounted reader. Use the established secrets-bearing service aliases; do not restore the database, move remote main backwards or restart the worker. The operator directory is `/home/joao/prumo-operations/review-round-20261129`. Its scripts are dated receipts, not an instruction to repeat the release.
+
+The pinned editorial proposal and Prumo-only indexing configuration are separate from code activation and are not installed. See [review-round interfaces](review-round-20261128.md).
+
+## Previous compact public component release
 
 Runtime `acef14b` is installed from 27/11/2026 02:49 UTC after exact CI
 `45929241699` passed 3433 tests. Public controls use the pinned local Bootstrap
