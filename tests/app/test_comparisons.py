@@ -118,7 +118,11 @@ def test_each_pair_names_both_publishers(pairs_client):
 def test_pair_one_pins_the_exact_stored_tokens_in_the_table(pairs_client):
     html = pairs_client.get("/comparar/inflacao-e-desemprego").text
     # Last common period 2026-10: HICP 1.8 (the revised token), unemployment 6.2.
-    assert f'<td class="num">{format_value("1.8")}</td>' in html
+    from tests.app.test_notebook_workspace import dom
+    cells = dom(html).find_all("td", "num")
+    assert format_value("1.8") in [cell.text.strip() for cell in cells]
+    assert any("original-value" in node.classes() for cell in cells
+               for node in cell.find_all("details"))
     assert re.search(r'<td class="num">6,2(?:<| )', html)
     # The chart's own point titles carry the same tokens, not a rounded copy.
     assert "- outubro de 2026: 1,8 %" in html

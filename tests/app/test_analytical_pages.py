@@ -79,7 +79,7 @@ def test_detail_pages_share_the_analytical_shell_and_local_inspector(analytical_
             assert "/caderno?" not in html
         if route.startswith("/series/"):
             assert html.index('class="chart-section notebook-chart"') < html.index('class="figure-block"')
-            assert f'href="{prefix}/series/{HICP}.csv"' in html
+            assert f'href="{prefix}/series/{HICP}.csv?formato=tabela"' in html
             assert "Último valor da série em" in html
             # Full coverage is named for the reader, not by a bare maximum shorthand.
             assert "Todo o histórico" in html
@@ -87,7 +87,7 @@ def test_detail_pages_share_the_analytical_shell_and_local_inspector(analytical_
         if route.startswith("/calculadas/"):
             assert html.index('class="chart-section notebook-chart"') < html.index('class="formula"')
             assert html.index('class="chart-section notebook-chart"') < html.index('class="figure-block"')
-            assert f'href="{prefix}/calculadas/{DERIVED}.csv"' in html
+            assert f'href="{prefix}/calculadas/{DERIVED}.csv?formato=tabela"' in html
         if route == "/graficos/biblioteca":
             assert html.index('class="chart-shell"') < html.index('class="authored-reading"')
         if route == "/comparar/publicado":

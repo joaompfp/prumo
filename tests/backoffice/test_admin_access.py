@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 import backoffice.access as access_module
+from app.addresses import mount_base
 from app.main import _base as public_base
 from backoffice import reads
 from backoffice.access import (
@@ -63,7 +64,9 @@ def _with_probe_routes(app):
 # --- A1: the shared prefix helper ------------------------------------------------------------
 
 def test_public_app_uses_the_shared_helper():
-    assert public_base is mount_prefix
+    assert public_base is mount_base
+    for prefix in (None, "/dados", "//evil.example"):
+        assert public_base(_request(prefix)) == mount_prefix(_request(prefix))
 
 
 @pytest.mark.parametrize("raw, expected", [

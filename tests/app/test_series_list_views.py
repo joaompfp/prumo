@@ -40,6 +40,9 @@ class _FakeDb:
     def __init__(self):
         self.requested = []
 
+    def public_served_bounds(self, series_id):
+        return ("2026-08", "2026-10")
+
     def public_latest_values(self, series_ids):
         self.requested.append(tuple(series_ids))
         return {sid: {"period": "2026-10", "value_text": "1.0", "status_flag": None,
@@ -80,7 +83,7 @@ def test_search_matches_the_catalogue_fields_and_caps_results(monkeypatch):
     assert reads.search(db, "zzzz") == ()
 
 
-def test_theme_filters_orders_and_pages_the_catalogue_without_extra_reads(monkeypatch):
+def test_theme_filters_orders_and_pages_the_catalogue_with_one_latest_values_batch(monkeypatch):
     rows = [_catalogue_row(i, geography="DE" if i % 10 == 0 else "PT")
             for i in range(GENERIC)]
     monkeypatch.setattr(reads, "catalogue", lambda db, **options: rows)
@@ -109,13 +112,13 @@ def test_theme_filters_orders_and_pages_the_catalogue_without_extra_reads(monkey
     assert reads.theme(db, "economy", frequency="A").total == 0
 
 
-def test_search_and_theme_prepare_identical_row_views(site_path):
+def test_complete_search_and_theme_prepare_identical_row_views(site_path):
     def read(db):
         theme_rows = {row.id: row for row in _visible_series_rows(reads.theme(db, "economy"))}
         return {
-            "search_hicp": reads.search(db, "inflacao")[0],
+            "search_hicp": reads.search_page(db, "inflacao").rows[0],
             "theme_hicp": theme_rows[HICP],
-            "search_unemp": reads.search(db, "desemprego")[0],
+            "search_unemp": reads.search_page(db, "desemprego").rows[0],
             "theme_unemp": theme_rows[UNEMP],
         }
 

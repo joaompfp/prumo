@@ -59,7 +59,9 @@ def test_series_payload_uses_the_same_periods_and_exact_tokens(client):
     assert payload["series"] == [{"title": "Taxa de variação homóloga do IHPC - Portugal",
                                   "unit": "%", "style": "ink", "badge": ""}]
     # The same bounded reader string appears in the table, headline and payload.
-    assert '<td class="num">2</td>' in html or '<td class="num">1,8</td>' in html
+    from tests.app.test_notebook_workspace import dom
+    readings = [cell.text.strip() for cell in dom(html).find_all("td", "num")]
+    assert "2" in readings and "1,8" in readings
     assert "1,8" in html and payload["display"][-1][0].startswith("1,8")
     for forbidden in ("hicp_yoy", "redistribution_ok", "value_text"):
         assert forbidden not in json.dumps(payload, ensure_ascii=False)

@@ -14,12 +14,12 @@ def test_settings_have_named_groups_and_every_native_control(client):
     form = next(node for node in root.find_all('form')
                 if node.attrs.get('id') == 'notebook-chart-form')
     groups = form.find_all('fieldset')
-    assert len(groups) == 4
+    assert len(groups) == 5
     legends = [one(group, 'legend').all_text().strip() for group in groups]
-    assert legends[:2] == ['Período e escalas', 'Tratamento dos dados']
+    assert legends[:3] == ['Período e escalas', 'Cobertura temporal', 'Tratamento dos dados']
     assert legends[-1] == 'Séries de 15 minutos'
     assert {node.attrs.get('name') for node in form.find_all('select')} == {
-        'janela', 'escala', 'frequencia', 'transformacao'}
+        'janela', 'escala', 'cobertura', 'frequencia', 'transformacao'}
     assert {node.attrs.get('name') for node in form.find_all('input')} >= {
         's', 'grafico', 'base', 'g', 'dia'}
     # Settings keep their form; point inspection stays outside it.
