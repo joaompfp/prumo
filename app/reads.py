@@ -7,6 +7,7 @@ template cannot mutate what the page was assembled from.
 import logging
 import re
 import time
+from collections import Counter
 from dataclasses import dataclass, replace
 from typing import Generic, Sequence, TypeVar
 from urllib.parse import urlencode
@@ -907,6 +908,7 @@ class Row:
     fetched_text: str
     coverage_text: str = ""
     definition_text: str = ""
+    family_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -1013,6 +1015,7 @@ def _dimensions(row: dict, lang: str) -> str:
 def _row(row: dict, value: dict, lang: str) -> Row:
     return Row(definition_text=_dimensions(row, lang), id=row["id"], href=f"/series/{row['id']}", title=_title(row, lang),
                family_title=family_title(lang, row["family"]),
+               family_key=discovery.family_key(row),
                geography_text=geography_name(lang, row["geography"]),
                frequency_text=frequency_text(lang, row["frequency"]),
                unit_text=series_unit_text(lang, row["unit"], row["family"]),
@@ -1035,12 +1038,41 @@ def _served_rows(db: Db, rows: list[dict], lang: str) -> tuple[Row, ...]:
     return tuple(_row(r, latest[r["id"]], lang) for r in rows if r["id"] in latest)
 
 
+def _with_coverage(db: Db, rows: tuple[Row, ...],
+                   chunk: list[dict]) -> tuple[Row, ...]:
+    """Fill each visible row's served first-to-newest range from one boundary read.
+
+    Search and the theme catalogue share this boundary, so a reader sees the same true
+    coverage on either surface instead of a count-only or missing label.
+    """
+    frequencies = {r["id"]: r["frequency"] for r in chunk}
+    return tuple(replace(row, coverage_text=" a ".join(
+        format_period(period, frequencies[row.id])
+        for period in db.public_served_bounds(row.id) if period)) for row in rows)
+
+
 def _grouped_rows(rows: tuple[Row, ...]) -> tuple[Group, ...]:
-    """Group prepared rows by family, keeping the order each family first appears in."""
+    """Group prepared rows by family key, keeping the order each family first appears in.
+
+    Two distinct families can share a translated title (a different source, frequency or
+    statistical dimension). They stay separate groups, and only those repeated headings gain
+    the distinguishing source, frequency and dimensions, mirroring the catalogue's family
+    choices.
+    """
     grouped: dict[str, list[Row]] = {}
     for row in rows:
-        grouped.setdefault(row.family_title, []).append(row)
-    return tuple(Group(title=title, rows=tuple(group)) for title, group in grouped.items())
+        grouped.setdefault(row.family_key or row.family_title, []).append(row)
+    repeated = Counter(group[0].family_title for group in grouped.values())
+    groups = []
+    for group in grouped.values():
+        first = group[0]
+        title = first.family_title
+        if repeated[title] > 1:
+            title = " · ".join(
+                part for part in (title, first.source_title, first.frequency_text,
+                                  first.unit_text, first.definition_text) if part)
+        groups.append(Group(title=title, rows=tuple(group)))
+    return tuple(groups)
 
 
 def _filtered_catalogue(rows: list[dict], *, theme: str = "", group: str = "",
@@ -1088,6 +1120,7 @@ def theme(db: Db, code: str, *, group: str = "", source: str = "", frequency: st
     ordered = _ordered_catalogue(filtered, lang)
     chunk, page, pages = _page_slice(ordered, page)
     prepared = _served_rows(db, chunk, lang)
+    prepared = _with_coverage(db, prepared, chunk)
     params = [("grupo", group), ("fonte", source), ("frequencia", frequency)]
     path = f"/temas/{code}"
     return ThemePage(
@@ -1286,9 +1319,7 @@ def search_page(db: Db, query: str = "", *, theme: str = "", group: str = "",
         countries, key=lambda code: discovery.sort_key(geography_name(lang, code))))
     chunk, page, pages = _page_slice(ordered, page, SEARCH_PAGE_SIZE)
     prepared = _served_rows(db, chunk, lang)
-    prepared = tuple(replace(row, coverage_text=" a ".join(
-        format_period(period, next(r["frequency"] for r in chunk if r["id"] == row.id))
-        for period in db.public_served_bounds(row.id) if period)) for row in prepared)
+    prepared = _with_coverage(db, prepared, chunk)
     refs = tuple(selection)
     selected = _selected_references(rows, refs, lang)
     visible_ids = {row.id for row in prepared}

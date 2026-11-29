@@ -126,7 +126,7 @@
     {% call chart_meta() %}{{ block_provenance(block.chart) }}{% endcall %}
     {% endif %}
   </figure>
-  {% if block.chart.analysis %}{{ chart_evidence(block.chart.analysis, notebook_copy) }}{% endif %}
+  {% if block.chart.analysis or block.chart.evidence %}{{ chart_evidence(block.chart.analysis or block.chart.evidence, notebook_copy) }}{% endif %}
   <p class="download"><a href="{{ base }}/graficos/{{ block.chart.slug }}">Ver gráfico, tabela e proveniência</a></p>
 </section>
 {% endif %}

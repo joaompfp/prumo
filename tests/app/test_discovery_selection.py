@@ -35,6 +35,9 @@ def _catalogue_row(i, *, geography="PT", family="hicp_yoy", source="ine", theme=
 
 
 class _FakeDb:
+    def public_served_bounds(self, series_id):
+        return "2020-01", "2026-10"
+
     def public_latest_values(self, series_ids):
         return {sid: {"period": "2026-10", "value_text": "1.0", "status_flag": None,
                       "fetched_at": T3} for sid in series_ids}
@@ -248,6 +251,8 @@ def test_catalogue_has_one_form_owner_and_the_search_landmark_is_only_its_query_
     theme_html = client.get("/temas/economy").text
     assert 'type="checkbox"' not in theme_html
     assert 'name="s"' not in theme_html
+    # The theme catalogue carries the same true served coverage as /pesquisa.
+    assert "Cobertura" in theme_html
 
 
 def test_tray_counts_server_state_lists_titles_and_keeps_offpage_refs_hidden(client):

@@ -269,7 +269,8 @@ def page(db: Db, selection: tuple[str, ...], query: str = "", *,
         search_empty_text=search_empty_text(lang, query) if query else "",
         results_notice=results_text(lang, len(results)) if results else "",
         copy=copy_text,
-        annual_path=selection_path(selection, chart=replace(settings, frequency="anual"))
+        annual_path=selection_path(selection, chart=replace(
+            settings, frequency="anual", coverage="common"))
             if selection and settings.transform != "original"
             and settings.frequency != "anual" else "",
     )

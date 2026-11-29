@@ -136,9 +136,9 @@ def env(tmp_path):
 
 def test_the_list_names_the_code_page_and_what_is_in_force(env):
     html = env.client().get("/editorial").text
-    assert "Editorial composition" in html
+    assert "Composição editorial" in html
     assert "Início" in html and "inicio" in html
-    assert "code list" in html
+    assert "lista do código" in html
 
 
 def test_the_editor_lists_only_eligible_candidates(env):
@@ -158,14 +158,14 @@ def test_the_editor_does_not_claim_the_mount_is_missing_when_it_is_writable(env)
     Caught on production after the 0018 install, with the page answering 200 and the banner
     visible. A GET-only smoke test cannot tell this apart from a correct page."""
     html = env.client().get(f"/editorial/{SLUG}").text
-    assert "The writable mount is not configured" not in html
+    assert "O caminho de escrita não está configurado" not in html
 
 
 def test_the_editor_says_the_mount_is_missing_when_it_is(env):
     """The same banner must still appear when there is no writable path: the other direction
     of the same flag."""
     html = env.client(editorial=False).get(f"/editorial/{SLUG}").text
-    assert "The writable mount is not configured" in html
+    assert "O caminho de escrita não está configurado" in html
 
 
 def test_the_editor_filters_candidates_by_source(env):
@@ -310,7 +310,7 @@ def test_reset_returns_the_page_to_the_code_list(env):
                data={"version": "2", "note": "volta ao código"})
     assert r.status_code == 303
     assert env.slots() == [] and env.slots("published") == []
-    assert "code list" in c.get("/editorial").text
+    assert "lista do código" in c.get("/editorial").text
 
 
 # --- CSRF -----------------------------------------------------------------------------------
@@ -418,8 +418,8 @@ def test_the_preview_distinguishes_an_empty_draft_from_one_whose_cards_all_dropp
     while a non-empty draft whose slots all stopped qualifying would really draw no cards."""
     c = env.client()
     empty = c.get(f"/editorial/{SLUG}").text
-    assert "Nothing to preview: the draft is empty." in empty
-    assert "dropped at render" not in empty
+    assert "Nada para pré-visualizar: o rascunho está vazio." in empty
+    assert "descartados ao renderizar" not in empty
     assert c.post(f"/editorial/{SLUG}/add", headers=ORIGIN,
                   data={"version": "0", "series_id": "ine.hicp_yoy.PT"}).status_code == 303
     db = open_db(env.db_path)
@@ -428,8 +428,8 @@ def test_the_preview_distinguishes_an_empty_draft_from_one_whose_cards_all_dropp
     finally:
         db.close()
     dropped = c.get(f"/editorial/{SLUG}").text
-    assert "Every slot in this draft is dropped at render" in dropped
-    assert "Nothing to preview" not in dropped
+    assert "Todos os lugares deste rascunho são descartados ao renderizar" in dropped
+    assert "Nada para pré-visualizar" not in dropped
 
 
 # --- availability ---------------------------------------------------------------------------
@@ -438,7 +438,7 @@ def test_the_preview_distinguishes_an_empty_draft_from_one_whose_cards_all_dropp
 def test_without_the_writable_mount_reads_work_and_writes_refuse(env):
     c = env.client(editorial=False)
     assert c.get(f"/editorial/{SLUG}").status_code == 200
-    assert "not configured" in c.get("/editorial").text
+    assert "não está configurado" in c.get("/editorial").text
     r = c.post(f"/editorial/{SLUG}/add", headers=ORIGIN,
                data={"version": "0", "series_id": "ine.hicp_yoy.PT"})
     assert r.status_code == 503

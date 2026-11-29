@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_report_age.html" import time %}
 {% block title %}Editorial: {{ page.title }} - Prumo backoffice{% endblock %}
 {% block content %}
 <nav class="crumbs" aria-label="Caminho">
@@ -10,11 +11,11 @@
   <div class="page-title">
     <p class="eyebrow">Composição antiga</p>
     <h1>{{ page.title }} <span class="muted mono">{{ page.slug }}</span></h1>
-    <p class="page-sub">Version {{ page.version }}.
-    {% if page.published_at %}Last published {{ page.published_at }}.{% else %}No composition
-    published: the code list is in force.{% endif %}
-    A card is a reference to a series; the value, the unit, the publisher and the receipt date are
-    read at request time, so nothing here can go stale.</p>
+    <p class="page-sub">Versão {{ page.version }}.
+    {% if page.published_at %}Última publicação {{ time(page.published_at) }}.{% else %}Nenhuma
+    composição publicada: está em vigor a lista do código.{% endif %}
+    Um cartão é uma referência a uma série; o valor, a unidade, o produtor e a data de recolha
+    são lidos no momento do pedido, pelo que nada aqui fica desatualizado.</p>
     <p class="head-badges"><span class="badge tag-legacy">legado</span></p>
   </div>
   <div class="page-actions">
@@ -24,7 +25,8 @@
 {% if error %}<div class="alert alert-danger" role="alert"><p>{{ error }}</p></div>{% endif %}
 {% if not available %}
 <div class="alert alert-danger">
-  <p>The writable mount is not configured, so every form below will refuse. Reads still work.</p>
+  <p>O caminho de escrita não está configurado, pelo que todos os formulários abaixo vão
+  recusar. As leituras continuam a funcionar.</p>
 </div>
 {% endif %}
 
@@ -37,11 +39,11 @@
   <a href="#auditoria">Auditoria</a>
 </nav>
 
-<div class="section-head"><h2 id="publicado">Published {% if page.published %}<span class="muted">({{ page.published | length }} cards)</span>{% endif %}</h2></div>
+<div class="section-head"><h2 id="publicado">Publicado {% if page.published %}<span class="muted">({{ page.published | length }} cartões)</span>{% endif %}</h2></div>
 {% if page.published %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th class="num">#</th><th>Card</th><th>Calculated line</th><th>Source</th>
-<th>Frequency</th><th>State</th></tr></thead>
+<thead><tr><th class="num">#</th><th>Cartão</th><th>Linha calculada</th><th>Fonte</th>
+<th>Frequência</th><th>Estado</th></tr></thead>
 <tbody>
 {% for s in page.published %}
 <tr>
@@ -50,7 +52,7 @@
 <td class="wrap">{{ s.derived_label or "-" }}</td>
 <td>{{ s.source }}</td>
 <td>{{ s.frequency }}</td>
-<td>{% if s.problem %}<span class="bad">{{ s.problem }}</span>{% else %}<span class="good">ok</span>{% endif %}</td>
+<td>{% if s.problem %}<span class="bad">{{ s.problem }}</span>{% else %}<span class="good">válido</span>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
@@ -58,15 +60,15 @@
 {% else %}
 <div class="empty-state">
   <i class="icon icon-archive" aria-hidden="true"></i>
-  <p>Nothing published. The public page renders the list in code.</p>
+  <p>Nada publicado. A página pública usa a lista do código.</p>
 </div>
 {% endif %}
 
-<div class="section-head"><h2 id="rascunho">Draft {% if page.draft %}<span class="muted">({{ page.draft | length }} of {{ max_slots }} cards)</span>{% endif %}</h2></div>
+<div class="section-head"><h2 id="rascunho">Rascunho {% if page.draft %}<span class="muted">({{ page.draft | length }} de {{ max_slots }} cartões)</span>{% endif %}</h2></div>
 {% if page.draft %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th class="num">#</th><th>Card</th><th>Calculated line</th><th>Source</th>
-<th>State</th><th>Order</th><th></th></tr></thead>
+<thead><tr><th class="num">#</th><th>Cartão</th><th>Linha calculada</th><th>Fonte</th>
+<th>Estado</th><th>Ordem</th><th></th></tr></thead>
 <tbody>
 {% for s in page.draft %}
 <tr>
@@ -74,7 +76,7 @@
 <td class="wrap">{{ s.title }}</td>
 <td class="wrap">{{ s.derived_label or "-" }}</td>
 <td>{{ s.source }}</td>
-<td>{% if s.problem %}<span class="bad">{{ s.problem }}</span>{% else %}<span class="good">ok</span>{% endif %}</td>
+<td>{% if s.problem %}<span class="bad">{{ s.problem }}</span>{% else %}<span class="good">válido</span>{% endif %}</td>
 <td>
 <div class="d-flex flex-wrap gap-1">
 <form method="post" action="{{ base }}/editorial/{{ page.slug }}/move">
@@ -103,35 +105,35 @@
 </tbody>
 </table></div>
 {% else %}
-<p class="muted">The draft is empty.</p>
+<p class="muted">O rascunho está vazio.</p>
 {% endif %}
 
-<div class="section-head"><h2 id="pre-visualizacao">Preview</h2></div>
-<p class="note">The cards the home would draw from this draft, built by the home's own card
-builder and read in the same transaction as the values. This is what publishing puts on the
-front page.</p>
+<div class="section-head"><h2 id="pre-visualizacao">Pré-visualização</h2></div>
+<p class="note">Os cartões que a página inicial desenharia a partir deste rascunho, construídos
+pelo próprio construtor de cartões da página inicial e lidos na mesma transação dos valores.
+É isto que a publicação coloca na primeira página.</p>
 {% if cards %}
 <div class="cards">{% for card in cards %}{% include "_card.html" %}{% endfor %}</div>
 {% elif page.draft %}
 <div class="empty-state">
   <i class="icon icon-eye" aria-hidden="true"></i>
-  <p>Every slot in this draft is dropped at render: the home would draw no cards</p>
-  <p>rather than fall back to the list in code.</p>
+  <p>Todos os lugares deste rascunho são descartados ao renderizar: a página inicial não
+  desenharia cartões em vez de recuar para a lista do código.</p>
 </div>
 {% else %}
 <div class="empty-state">
   <i class="icon icon-eye" aria-hidden="true"></i>
-  <p>Nothing to preview: the draft is empty.</p>
+  <p>Nada para pré-visualizar: o rascunho está vazio.</p>
 </div>
 {% endif %}
 
-<div class="section-head"><h2 id="publicar">Publish</h2></div>
+<div class="section-head"><h2 id="publicar">Publicação</h2></div>
 {% if page.published %}
-<p class="note">Change against what is live now:
-{% if page.diff.added %}<span class="good">added {% for sid in page.diff.added %}{{ page.titles.get(sid, sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
-{% if page.diff.removed %}<span class="bad">removed {% for sid in page.diff.removed %}{{ page.titles.get(sid, sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
-{% if page.diff.moved %}<span class="muted">moved {% for sid in page.diff.moved %}{{ page.titles.get(sid, sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
-{% if not page.diff.added and not page.diff.removed and not page.diff.moved %}no change.{% endif %}</p>
+<p class="note">Alteração face ao que está publicado agora:
+{% if page.diff.added %}<span class="good">acrescentado {% for sid in page.diff.added %}{{ page.titles.get(sid, sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+{% if page.diff.removed %}<span class="bad">removido {% for sid in page.diff.removed %}{{ page.titles.get(sid, sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+{% if page.diff.moved %}<span class="muted">movido {% for sid in page.diff.moved %}{{ page.titles.get(sid, sid) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+{% if not page.diff.added and not page.diff.removed and not page.diff.moved %}sem alterações.{% endif %}</p>
 {% endif %}
 {% if page.draft %}
 <div class="card">
@@ -139,49 +141,49 @@ front page.</p>
   <div class="card-body">
     <form method="post" action="{{ base }}/editorial/{{ page.slug }}/publish">
     <input type="hidden" name="version" value="{{ page.version }}">
-    <div class="field field-narrow"><label class="form-label" for="publish-note">Reason (required)</label>
+    <div class="field field-narrow"><label class="form-label" for="publish-note">Motivo (obrigatório)</label>
     <input class="form-control" id="publish-note" type="text" name="note" required maxlength="300" size="50"></div>
-    <div class="button-row"><button type="submit" class="btn btn-primary"><i class="icon icon-publish" aria-hidden="true"></i> Publish the draft</button></div>
+    <div class="button-row"><button type="submit" class="btn btn-primary"><i class="icon icon-publish" aria-hidden="true"></i> Publicar o rascunho</button></div>
     </form>
     <form method="post" action="{{ base }}/editorial/{{ page.slug }}/discard">
     <input type="hidden" name="version" value="{{ page.version }}">
-    <div class="button-row"><button type="submit" class="btn btn-ghost-secondary">Discard the draft, back to the published list</button></div>
+    <div class="button-row"><button type="submit" class="btn btn-ghost-secondary">Descartar o rascunho e voltar à lista publicada</button></div>
     </form>
   </div>
 </div>
 {% else %}
-<p class="muted">Nothing to publish: add a card below first.</p>
+<p class="muted">Nada para publicar: acrescente primeiro um cartão abaixo.</p>
 {% endif %}
 <div class="card">
-  <div class="card-header"><h3 class="card-title">Reset to the code list</h3></div>
+  <div class="card-header"><h3 class="card-title">Repor a lista do código</h3></div>
   <div class="card-body">
     <form method="post" action="{{ base }}/editorial/{{ page.slug }}/reset">
     <input type="hidden" name="version" value="{{ page.version }}">
-    <div class="field field-narrow"><label class="form-label" for="reset-note">Reason (required)</label>
+    <div class="field field-narrow"><label class="form-label" for="reset-note">Motivo (obrigatório)</label>
     <input class="form-control" id="reset-note" type="text" name="note" required maxlength="300" size="50"></div>
-    <div class="button-row"><button type="submit" class="btn btn-outline-danger"><i class="icon icon-archive" aria-hidden="true"></i> Reset to the code list</button></div>
+    <div class="button-row"><button type="submit" class="btn btn-outline-danger"><i class="icon icon-archive" aria-hidden="true"></i> Repor a lista do código</button></div>
     </form>
-    <p class="note mb-0">Reset deletes the draft and the published composition and returns the page to
-    the list in code. It is the documented rollback and it is logged with what it deleted.</p>
+    <p class="note mb-0">Repor apaga o rascunho e a composição publicada e devolve a página à
+    lista do código. É a reversão documentada e fica registada com o que foi apagado.</p>
   </div>
 </div>
 
-<div class="section-head"><h2 id="candidatos">Candidates</h2></div>
-<p class="note">Only series that could actually render are listed: primary, active, licence
-allows redistribution, at least one served value, a title in the language this page renders,
-and no title already on the draft.</p>
+<div class="section-head"><h2 id="candidatos">Candidatos</h2></div>
+<p class="note">Só são listadas as séries que poderiam realmente ser renderizadas: primárias,
+ativas, com licença que permite redistribuição, pelo menos um valor servido, um título na
+língua em que esta página é renderizada, e nenhum título já presente no rascunho.</p>
 <form class="filters" method="get" action="{{ base }}/editorial/{{ page.slug }}" aria-label="Filtrar candidatos">
-  <div class="field"><label class="form-label" for="cand-q">Search</label>
+  <div class="field"><label class="form-label" for="cand-q">Pesquisa</label>
   <input class="form-control" id="cand-q" type="search" name="q" value="{{ request.query_params.get('q', '') }}"></div>
-  <div class="field"><label class="form-label" for="cand-fonte">Source</label>
+  <div class="field"><label class="form-label" for="cand-fonte">Fonte</label>
   <input class="form-control" id="cand-fonte" type="text" name="fonte" value="{{ request.query_params.get('fonte', '') }}" size="12"></div>
-  <div class="field"><label class="form-label" for="cand-tema">Theme</label>
+  <div class="field"><label class="form-label" for="cand-tema">Tema</label>
   <input class="form-control" id="cand-tema" type="text" name="tema" value="{{ request.query_params.get('tema', '') }}" size="12"></div>
-  <button type="submit" class="btn btn-primary"><i class="icon icon-search" aria-hidden="true"></i> Filter</button>
+  <button type="submit" class="btn btn-primary"><i class="icon icon-search" aria-hidden="true"></i> Filtrar</button>
 </form>
 {% if candidates %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>Card</th><th>Source</th><th>Theme</th><th>Frequency</th><th>Add</th></tr></thead>
+<thead><tr><th>Cartão</th><th>Fonte</th><th>Tema</th><th>Frequência</th><th>Adicionar</th></tr></thead>
 <tbody>
 {% for c in candidates %}
 <tr>
@@ -194,10 +196,10 @@ and no title already on the draft.</p>
 <input type="hidden" name="version" value="{{ page.version }}">
 <input type="hidden" name="series_id" value="{{ c.series_id }}">
 <select class="form-select form-select-sm" name="derived_key">
-<option value="">no calculated line</option>
+<option value="">sem linha calculada</option>
 {% for key, label in c.derived %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
 </select>
-<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="icon icon-plus" aria-hidden="true"></i> add</button>
+<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="icon icon-plus" aria-hidden="true"></i> adicionar</button>
 </form>
 </td>
 </tr>
@@ -207,35 +209,35 @@ and no title already on the draft.</p>
 {% else %}
 <div class="empty-state">
   <i class="icon icon-search" aria-hidden="true"></i>
-  <p>No candidate matches these filters.</p>
+  <p>Nenhum candidato corresponde a estes filtros.</p>
   <p><a href="{{ base }}/editorial/{{ page.slug }}">Limpar os filtros</a></p>
 </div>
 {% endif %}
 {% if pagina > 1 or more %}
 <nav class="pager" aria-label="Paginação de candidatos">
-{% if pagina > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ base }}/editorial/{{ page.slug }}?q={{ request.query_params.get('q', '') | urlencode }}&amp;fonte={{ request.query_params.get('fonte', '') | urlencode }}&amp;tema={{ request.query_params.get('tema', '') | urlencode }}&amp;pagina={{ pagina - 1 }}"><i class="icon icon-arrow-left" aria-hidden="true"></i> previous</a>{% endif %}
-<span class="muted">page {{ pagina }}</span>
-{% if more %}<a class="btn btn-sm btn-outline-secondary" href="{{ base }}/editorial/{{ page.slug }}?q={{ request.query_params.get('q', '') | urlencode }}&amp;fonte={{ request.query_params.get('fonte', '') | urlencode }}&amp;tema={{ request.query_params.get('tema', '') | urlencode }}&amp;pagina={{ pagina + 1 }}">next <i class="icon icon-arrow-right" aria-hidden="true"></i></a>{% endif %}
+{% if pagina > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ base }}/editorial/{{ page.slug }}?q={{ request.query_params.get('q', '') | urlencode }}&amp;fonte={{ request.query_params.get('fonte', '') | urlencode }}&amp;tema={{ request.query_params.get('tema', '') | urlencode }}&amp;pagina={{ pagina - 1 }}"><i class="icon icon-arrow-left" aria-hidden="true"></i> anterior</a>{% endif %}
+<span class="muted">página {{ pagina }}</span>
+{% if more %}<a class="btn btn-sm btn-outline-secondary" href="{{ base }}/editorial/{{ page.slug }}?q={{ request.query_params.get('q', '') | urlencode }}&amp;fonte={{ request.query_params.get('fonte', '') | urlencode }}&amp;tema={{ request.query_params.get('tema', '') | urlencode }}&amp;pagina={{ pagina + 1 }}">seguinte <i class="icon icon-arrow-right" aria-hidden="true"></i></a>{% endif %}
 </nav>
 {% endif %}
 
-<div class="section-head"><h2 id="auditoria">Audit</h2></div>
+<div class="section-head"><h2 id="auditoria">Auditoria</h2></div>
 {% if events %}
 <div class="scroll"><table class="table table-vcenter">
-<thead><tr><th>When</th><th>Action</th><th class="num">Version</th><th>Note</th><th>Detail</th></tr></thead>
+<thead><tr><th>Quando</th><th>Ação</th><th class="num">Versão</th><th>Nota</th><th>Detalhe</th></tr></thead>
 <tbody>
 {% for e in events %}
 <tr>
-<td>{{ e.ts }}</td>
+<td>{{ time(e.ts) }}</td>
 <td>{{ e.action }}</td>
 <td class="num">{{ e.version }}</td>
 <td class="wrap">{{ e.note }}</td>
-<td class="wrap">{% if e.detail_json %}<details class="bare"><summary>detail</summary><code>{{ e.detail_json }}</code></details>{% else %}-{% endif %}</td>
+<td class="wrap">{% if e.detail_json %}<details class="bare"><summary>detalhe</summary><code>{{ e.detail_json }}</code></details>{% else %}-{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
 </table></div>
 {% else %}
-<p class="muted">No editorial change yet.</p>
+<p class="muted">Ainda não há alterações editoriais.</p>
 {% endif %}
 {% endblock %}

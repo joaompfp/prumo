@@ -23,6 +23,7 @@ from ingest.db import Db
 from ingest.editorial_rules import slot_problem
 from presentation import (
     MissingText,
+    attribution_text,
     base_unit_text,
     calculated_attribution,
     caveat_text,
@@ -31,6 +32,7 @@ from presentation import (
     derived_title,
     describe_formula,
     family_of,
+    flag_text,
     frequency_text,
     series_title,
     source_text,
@@ -58,6 +60,10 @@ class ChartTableRow:
     period_text: str
     a_display: str
     b_display: str = ""
+    a_raw: str = ""
+    a_exact: str = ""
+    b_raw: str = ""
+    b_exact: str = ""
 
 
 @dataclass(frozen=True)
@@ -119,6 +125,7 @@ class CmsChartView:
     calculated: CalculatedNote | None
     comparison_group: documents.ComparisonGroup | None = None
     analysis: notebook_chart.NotebookChart | None = None
+    evidence: notebook_chart.ChartEvidence | None = None
 
     @property
     def unit_text(self) -> str:
@@ -378,16 +385,20 @@ def _frequency_text(lang: str, frequency: str) -> str:
 def _primary_line(db: Db, row: dict, period: str, token: str, frequency: str,
                   lang: str) -> ChartLine:
     provenance = db.public_provenance_at(row["id"], period)
+    title = series_title(lang, family_of(row["indicator_key"]), row["geography"])
+    period_text = format_period(period, frequency)
     return ChartLine(
-        title=series_title(lang, family_of(row["indicator_key"]), row["geography"]),
+        title=title,
         href=f"/series/{row['id']}",
         unit_text=base_unit_text(lang, row["unit"]),
         frequency_text=_frequency_text(lang, frequency),
         source_title=source_title(lang, row["source"]),
-        attribution=source_text(row["attribution"]),
+        attribution=attribution_text(lang, row["attribution"], title=title,
+                                     period_text=period_text,
+                                     native_code=row["native_code"]),
         licence=source_text(row["licence"]),
         licence_url=row["licence_url"],
-        period_text=format_period(period, frequency),
+        period_text=period_text,
         value_display=format_value(token),
         provenance=reads.provenance_view(provenance, frequency, lang) if provenance else None)
 
@@ -396,7 +407,8 @@ def _prepared_view(slug: str, doc: documents.ChartDocument, prepared: reads.Prep
                    *, frequency: str, lang: str, lines: tuple[ChartLine, ...],
                    table: tuple[ChartTableRow, ...], table_note: str,
                    calculated: CalculatedNote | None,
-                   analysis: notebook_chart.NotebookChart | None = None) -> CmsChartView:
+                   analysis: notebook_chart.NotebookChart | None = None,
+                   evidence: notebook_chart.ChartEvidence | None = None) -> CmsChartView:
     return CmsChartView(
         slug=slug, title=doc.title, note=doc.note, scale=doc.scale, window=doc.window,
         window_text=WINDOW_TEXT.get(doc.window, doc.window), day=doc.day, frequency=frequency,
@@ -404,7 +416,7 @@ def _prepared_view(slug: str, doc: documents.ChartDocument, prepared: reads.Prep
         chart=prepared.chart, chart_payload=prepared.chart_payload,
         chart_range_label=prepared.chart_range_label, chart_hint=prepared.chart_hint,
         provenance=lines, table=table, table_note=table_note, calculated=calculated,
-        comparison_group=doc.comparison_group, analysis=analysis)
+        comparison_group=doc.comparison_group, analysis=analysis, evidence=evidence)
 
 
 # --- the one chart preparation used by the public site, the preview and publish -------------
@@ -546,7 +558,11 @@ def _shared_chart_view(db: Db, slug: str, doc: documents.ChartDocument,
         ChartTableRow(
             period_text=row.period_text,
             a_display=row.cells[0].display if row.cells else "",
-            b_display=row.cells[1].display if len(row.cells) > 1 else "")
+            b_display=row.cells[1].display if len(row.cells) > 1 else "",
+            a_raw=row.cells[0].raw_value if row.cells else "",
+            a_exact=row.cells[0].exact_value if row.cells else "",
+            b_raw=row.cells[1].raw_value if len(row.cells) > 1 else "",
+            b_exact=row.cells[1].exact_value if len(row.cells) > 1 else "")
         for row in panel.table_rows)
     return CmsChartView(
         slug=slug, title=doc.title, note=doc.note, scale=doc.scale, window=doc.window,
@@ -614,13 +630,24 @@ def _single_chart_view(db: Db, slug: str, doc: documents.ChartDocument,
         return None  # every stored token is non-finite: not a drawable chart
     last = values[-1]
     line = _primary_line(db, row, last["period"], last["value_text"], frequency, lang)
+    cells = tuple(notebook_chart.chart_cell(
+        v["value_text"], flag_text(lang, v["status_flag"]) if v.get("status_flag") else "")
+        for v in reversed(values))
     table = tuple(ChartTableRow(period_text=format_period(v["period"], frequency),
-                                a_display=format_value(v["value_text"]))
-                  for v in reversed(values))
+                                a_display=cell.display, a_raw=cell.raw_value,
+                                a_exact=cell.exact_value)
+                  for v, cell in zip(reversed(values), cells))
+    evidence = notebook_chart.ChartEvidence(
+        sides=(notebook_chart.series_side(db, row, line.title, line.title, "a",
+                                          last["period"], last, lang),),
+        table_rows=tuple(notebook_chart.ChartTableRow(
+            period_text=format_period(v["period"], frequency), cells=(cell,))
+            for v, cell in zip(reversed(values), cells)),
+        last_period_text=line.period_text)
     note = (f"{format_count(len(table))} intervalos no dia UTC escolhido."
             if frequency == "PT15M" else f"{format_count(len(table))} períodos no intervalo.")
     return _prepared_view(slug, doc, prepared, frequency=frequency, lang=lang, lines=(line,),
-                          table=table, table_note=note, calculated=None)
+                          table=table, table_note=note, calculated=None, evidence=evidence)
 
 
 def _pair_chart_view(db: Db, slug: str, doc: documents.ChartDocument,
@@ -660,14 +687,34 @@ def _pair_chart_view(db: Db, slug: str, doc: documents.ChartDocument,
     last = points[-1]
     lines = (_primary_line(db, row_a, last["period"], last["a"], frequency, lang),
              _primary_line(db, row_b, last["period"], last["b"], frequency, lang))
+    map_a = {v["period"]: v for v in values_a}
+    map_b = {v["period"]: v for v in values_b}
+    cells = tuple(
+        (notebook_chart.chart_cell(
+            p["a"], flag_text(lang, map_a[p["period"]]["status_flag"])
+            if map_a[p["period"]]["status_flag"] else ""),
+         notebook_chart.chart_cell(
+            p["b"], flag_text(lang, map_b[p["period"]]["status_flag"])
+            if map_b[p["period"]]["status_flag"] else ""))
+        for p in reversed(points))
     table = tuple(ChartTableRow(period_text=format_period(p["period"], frequency),
-                                a_display=format_value(p["a"]),
-                                b_display=format_value(p["b"]))
-                  for p in reversed(points))
+                                a_display=cell_a.display, b_display=cell_b.display,
+                                a_raw=cell_a.raw_value, a_exact=cell_a.exact_value,
+                                b_raw=cell_b.raw_value, b_exact=cell_b.exact_value)
+                  for p, (cell_a, cell_b) in zip(reversed(points), cells))
+    evidence = notebook_chart.ChartEvidence(
+        sides=(notebook_chart.series_side(db, row_a, lines[0].title, lines[0].title,
+                                          "a", last["period"], map_a[last["period"]], lang),
+               notebook_chart.series_side(db, row_b, lines[1].title, lines[1].title,
+                                          "b", last["period"], map_b[last["period"]], lang)),
+        table_rows=tuple(notebook_chart.ChartTableRow(
+            period_text=format_period(p["period"], frequency), cells=(cell_a, cell_b))
+            for p, (cell_a, cell_b) in zip(reversed(points), cells)),
+        last_period_text=lines[0].period_text)
     note = reads.alignment_text(points, dropped_a, dropped_b, unparsed, title_a, title_b,
                                 frequency)
     return _prepared_view(slug, doc, prepared, frequency=frequency, lang=lang, lines=lines,
-                          table=table, table_note=note, calculated=None)
+                          table=table, table_note=note, calculated=None, evidence=evidence)
 
 
 def _derived_chart_view(db: Db, slug: str, doc: documents.ChartDocument, key: str, fact,
@@ -707,8 +754,10 @@ def _derived_chart_view(db: Db, slug: str, doc: documents.ChartDocument, key: st
         value_display=format_value(last["value_text"]), provenance=None,
         base_href=f"/series/{doc.series_a}", base_title=base_title, is_derived=True)
     table = tuple(ChartTableRow(period_text=format_period(v["period"], frequency),
-                                a_display=format_value(v["value_text"]))
-                  for v in reversed(shown))
+                                a_display=cell.display, a_raw=cell.raw_value,
+                                a_exact=cell.exact_value)
+                  for v, cell in ((v, notebook_chart.chart_cell(v["value_text"]))
+                                  for v in reversed(shown)))
     calculated = CalculatedNote(
         badge=badge,
         formula_text=describe_formula(lang, d["formula"], d["params"], base_title),

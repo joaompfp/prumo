@@ -621,10 +621,10 @@ def test_analysis_address_parameters_are_strict_before_any_database_read(tmp_pat
             "s=a&base=99999",
         ):
             response = site.get(f"/caderno?{query}")
-            assert response.status_code == 404, query
+            assert response.status_code == 400, query
             assert response.headers["x-robots-tag"] == ROBOTS
         # Blank base means automatic and is a valid address; valid addresses reach the missing
-        # database, so the 404s above happened before any read-only handle was opened.
+        # database, so the 400s above happened before any read-only handle was opened.
         assert site.get("/caderno?s=a&base=").status_code == 503
         assert site.get("/caderno?s=a&frequencia=anual&transformacao=pp&base=9999").status_code == 503
 

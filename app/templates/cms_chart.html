@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% from "_chart.html" import chart_shell, chart_meta %}
+{% from "_original_value.html" import original_value %}
+{% from "_notebook_evidence.html" import chart_evidence with context %}
 {% from "_ui.html" import btn_class %}
 {% block title %}{{ page.title }} - Prumo{% endblock %}
 {% block main_class %} notebook-main{% endblock %}
@@ -43,6 +45,9 @@
   </details>
   {% endif %}
   <p class="note">{{ page.table_note }}</p>
+  {% if page.evidence %}
+  {{ chart_evidence(page.evidence, notebook_copy) }}
+  {% else %}
   <details class="table-details">
   <summary>Ver tabela de valores</summary>
   <table class="data-table">
@@ -59,11 +64,12 @@
     </thead>
     <tbody>
       {% for row in page.table %}
-      <tr><td>{{ row.period_text }}</td><td class="num">{{ row.a_display }}</td>{% if page.is_pair %}<td class="num">{{ row.b_display }}</td>{% endif %}</tr>
+      <tr><td>{{ row.period_text }}</td><td class="num">{{ row.a_display }}{{ original_value(row.a_raw, row.a_display, row.a_exact) }}</td>{% if page.is_pair %}<td class="num">{{ row.b_display }}{{ original_value(row.b_raw, row.b_display, row.b_exact) }}</td>{% endif %}</tr>
       {% endfor %}
     </tbody>
   </table>
   </details>
+  {% endif %}
 </section>
 
 {% if page.calculated %}

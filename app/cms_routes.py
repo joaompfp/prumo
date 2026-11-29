@@ -7,9 +7,9 @@ routed; an unknown, draft-only or unpublished slug is a 404, exactly like an abs
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app import cms_reads, seo
+from app import addresses, cms_reads, seo
 from ingest.db import ReadOnlyOpenError, read_db_readonly
-from presentation.web import mount_prefix, prefixed
+from presentation.web import prefixed
 
 PAGE_METHODS = ["GET", "HEAD"]
 
@@ -46,7 +46,7 @@ def add_routes(app, *, templates, render, unavailable) -> None:
             if failure is not None:
                 return failure
             if published:
-                return RedirectResponse(prefixed(mount_prefix(request), "/"), status_code=301)
+                return RedirectResponse(prefixed(addresses.mount_base(request), "/"), status_code=301)
             return render(templates, request, "404.html", {}, status=404)
         data, failure = load(request, lambda db: cms_reads.public_page(db, slug))
         if failure is not None:

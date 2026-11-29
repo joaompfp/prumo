@@ -19,6 +19,7 @@ from app.formatting import decimal_or_none, format_count, format_period, format_
 from app.statistical_definitions import native_parts as _native_parts
 from ingest.db import Db
 from presentation import (
+    attribution_text,
     base_unit_text,
     country_comparison,
     country_comparison_countries,
@@ -273,15 +274,19 @@ def _side(db: Db, row: dict, value: dict, period: str, frequency: str,
           lang: str) -> CountrySide:
     provenance = db.public_provenance_at(row["id"], period)
     status = value["status_flag"] or ""
+    title = series_title(lang, row["family"], row["geography"])
+    period_text = format_period(period, frequency)
     return CountrySide(
         id=row["id"],
         label=geography_name(lang, row["geography"]),
-        title=series_title(lang, row["family"], row["geography"]),
+        title=title,
         source_title=source_title(lang, row["source"]),
-        attribution=source_text(row["attribution"]),
+        attribution=attribution_text(lang, row["attribution"], title=title,
+                                     period_text=period_text,
+                                     native_code=row["native_code"]),
         unit_text=base_unit_text(lang, row["unit"]),
         latest_display=format_value(value["value_text"]),
-        latest_period_text=format_period(period, frequency),
+        latest_period_text=period_text,
         status_flag=status,
         status_text=_status_text(lang, status),
         licence=source_text(row["licence"]),

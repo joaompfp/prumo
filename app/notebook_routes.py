@@ -2,7 +2,8 @@
 
 Registered by `app.main.create_app` next to the other thin public routes, so the notebook
 shares the shell, mount prefix, security headers and 503 policy. Only GET and HEAD are routed;
-a malformed or over-limit address is the same generic 404 as an unpublic page.
+a malformed or over-limit address returns 400 with bounded selection recovery.
+Unknown or unpublished content retains the generic 404 policy.
 """
 from fastapi import Request
 from fastapi.responses import HTMLResponse

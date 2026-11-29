@@ -16,6 +16,7 @@ import re
 
 from pydantic import ValidationError
 
+from app import reads
 from backoffice.forms import parse_int
 from ingest import cms as documents
 from ingest.cms import (
@@ -171,7 +172,7 @@ def layout_fields(fields: dict[str, str]) -> dict:
     """Optional reader-layout controls, omitted when the operator leaves them at default.
 
     The document contract keeps both fields absent from older revisions. The editor must do
-    the same on a new save: an empty select removes `initial_cards`, and an unchecked box
+    the same on a new save: an empty choice removes `initial_cards`, and an unchecked box
     removes `compact` rather than materializing a default into the stored body.
     """
     layout: dict = {}
@@ -242,14 +243,35 @@ def _steps(fields: dict[str, str], label_prefix: str, text_prefix: str,
 
 
 def _themes(fields: dict[str, str], prefix: str, where: str) -> list[str]:
-    codes = [fields.get(f"{prefix}{position}", "").strip()
-             for position in range(MAX_THEME_REFS)]
-    codes = [code for code in codes if code]
+    """The chosen theme codes, validated at the control position that submitted them.
+
+    Blank controls are skipped when building the document, but every non-blank value keeps
+    its original slot: an invalid, unknown or repeated code marks its own control instead of
+    a compressed list index. The reference syntax check is the document model's own, so a
+    form refusal and the service gate cannot disagree.
+    """
+    codes = []
+    seen: set[str] = set()
+    for position in range(MAX_THEME_REFS):
+        code = fields.get(f"{prefix}{position}", "").strip()
+        if not code:
+            continue
+        field = f"{prefix}{position}"
+        try:
+            documents._validate_reference(code, "theme")
+        except ValueError:
+            raise FormError(f"{where}: o tema indicado não é uma referência de registo",
+                            field=field, anchor=_block_anchor(fields, where)) from None
+        if code not in reads.THEME_ORDER:
+            raise FormError(f"{where}: tema desconhecido: {code}",
+                            field=field, anchor=_block_anchor(fields, where))
+        if code in seen:
+            raise FormError(f"{where}: não repita um tema",
+                            field=field, anchor=_block_anchor(fields, where))
+        seen.add(code)
+        codes.append(code)
     if not codes:
         raise FormError(f"{where}: escolha pelo menos um tema",
-                        field=f"{prefix}0", anchor=_block_anchor(fields, where))
-    if len(set(codes)) != len(codes):
-        raise FormError(f"{where}: não repita um tema",
                         field=f"{prefix}0", anchor=_block_anchor(fields, where))
     return codes
 

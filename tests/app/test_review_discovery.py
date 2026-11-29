@@ -43,6 +43,33 @@ def test_family_country_filter_and_coverage_are_rendered(site_path):
         db.close()
 
 
+def test_theme_catalogue_groups_by_family_key_and_shows_true_coverage(monkeypatch):
+    rows = [
+        _catalogue_row(0),
+        _catalogue_row(1) | {'seasonal_adjustment': 'SA'},
+        _catalogue_row(2, source='eurostat'),
+    ]
+    monkeypatch.setattr(reads, 'catalogue', lambda db, **options: rows)
+    db = _FakeDb()
+    page = reads.theme(db, 'economy')
+    assert page is not None
+
+    # Three actual family keys share one translated title; none is merged away.
+    assert len(page.groups) == 3
+    titles = [group.title for group in page.groups]
+    assert len(set(titles)) == 3
+    assert any('ajustada de sazonalidade' in title for title in titles)
+    assert any('Eurostat' in title for title in titles)
+
+    listed = {row.id: row for group in page.groups for row in group.rows}
+    searched = {row.id: row for row in reads.search_page(db, '').rows}
+    assert set(listed) == set(searched)
+    for series_id, row in listed.items():
+        assert row.coverage_text
+        assert row.coverage_text == searched[series_id].coverage_text
+        assert '2020' in row.coverage_text and '2026' in row.coverage_text
+
+
 def test_sparse_union_is_explicit_and_old_links_keep_their_periods(tmp_path):
     a, b = 'ine.hicp.PT', 'ine.unemp.PT'
     path = build_site(tmp_path, [

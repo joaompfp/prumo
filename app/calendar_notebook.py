@@ -105,10 +105,13 @@ def _calendar_side(db: Db, row: dict, label: str, style: str, cell, lang: str,
                    ) -> notebook_chart.ChartSide:
     value = raw_by_period[cell.period]
     provenance = db.public_provenance_at(row["id"], cell.period)
+    period_text = format_period(cell.period, row["frequency"])
     return notebook_chart.ChartSide(
         series_id=row["id"], label=label, style=style, title=label,
         source_title=reads.source_title(lang, row["source"]),
-        attribution=reads.source_text(row["attribution"]),
+        attribution=reads.attribution_text(lang, row["attribution"], title=label,
+                                           period_text=period_text,
+                                           native_code=row["native_code"]),
         unit_text=base_unit_text(lang, row["unit"]),
         frequency_text=frequency_text(lang, row["frequency"]),
         geography_text=reads.geography_name(lang, row["geography"]),
@@ -119,8 +122,10 @@ def _calendar_side(db: Db, row: dict, label: str, style: str, cell, lang: str,
         last_status_text=flag_text(lang, value["status_flag"]) if value["status_flag"] else "",
         provenance=(reads.provenance_view(provenance, row["frequency"], lang)
                     if provenance else None),
-        period_text=cell.period_text,
+        period_text=period_text,
         axis_text=axis_text,
+        licence=reads.source_text(row["licence"]),
+        licence_url=row["licence_url"],
     )
 
 
@@ -202,9 +207,9 @@ def prepare_calendar(db: Db, rows: tuple[dict, ...], labels: tuple[str, ...],
             return notebook_chart.ChartCell(
                 display=copy.chart_missing_cell, status_text="", missing=True)
         status = raw_maps[index].get(cell.period, {}).get("status_flag")
-        return notebook_chart.ChartCell(
-            display=cell.value_display,
-            status_text=flag_text(lang, status) if status else "",
+        return notebook_chart.chart_cell(
+            cell.value_text,
+            flag_text(lang, status) if status else "",
             period_text=cell.period_text)
 
     table_rows = tuple(
@@ -517,6 +522,7 @@ def prepare_annual(db: Db, rows: tuple[dict, ...], cards: dict[str, reads.Card],
     for index, (side, label) in enumerate(zip(side_tuple, labels)):
         latest = selected[index][latest_year]
         calculated = calculated_flags[index]
+        side_period_text = format_period(f"{latest_year:04d}", "A")
         if calculated:
             provenance = None
             status_text = ""
@@ -531,7 +537,9 @@ def prepare_annual(db: Db, rows: tuple[dict, ...], cards: dict[str, reads.Card],
                    else getattr(prepared.chart, "styles", ("a",))[index]),
             title=cards[side.row["id"]].title,
             source_title=reads.source_title(lang, side.row["source"]),
-            attribution=reads.source_text(side.row["attribution"]),
+            attribution=reads.attribution_text(
+                lang, side.row["attribution"], title=cards[side.row["id"]].title,
+                period_text=side_period_text, native_code=side.row["native_code"]),
             unit_text=chart_units[index],
             source_unit_text=base_unit_text(lang, side.row["unit"]),
             frequency_text=frequency_text(lang, side.row["frequency"]),
@@ -549,6 +557,8 @@ def prepare_annual(db: Db, rows: tuple[dict, ...], cards: dict[str, reads.Card],
             method_text=(_method_text(copy, latest) if calculated else ""),
             calculated=calculated,
             axis_text=axis_texts[index],
+            licence=reads.source_text(side.row["licence"]),
+            licence_url=side.row["licence_url"],
         ))
         if calculated:
             outputs = tuple(
@@ -602,14 +612,13 @@ def prepare_annual(db: Db, rows: tuple[dict, ...], cards: dict[str, reads.Card],
         notebook_chart.ChartTableRow(
             period_text=format_period(f"{year:04d}", "A"),
             cells=tuple(
-                notebook_chart.ChartCell(
-                    display=format_value(selected[index][year].value_text),
-                    status_text=(
-                        flag_text(lang, selected[index][year].inputs[0].status_flag or "")
-                        if selected[index][year].method == "native"
-                        and selected[index][year].transformation == "original"
-                        and selected[index][year].inputs
-                        and selected[index][year].inputs[0].status_flag else ""),
+                notebook_chart.chart_cell(
+                    selected[index][year].value_text,
+                    (flag_text(lang, selected[index][year].inputs[0].status_flag or "")
+                     if selected[index][year].method == "native"
+                     and selected[index][year].transformation == "original"
+                     and selected[index][year].inputs
+                     and selected[index][year].inputs[0].status_flag else ""),
                     period_text=format_period(f"{year:04d}", "A"),
                     calculated=(selected[index][year].method != "native"
                                 or selected[index][year].transformation != "original"),

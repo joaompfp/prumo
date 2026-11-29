@@ -32,12 +32,12 @@ from app import (
     sitemap,
 )
 from app import home as home_page
+from app.addresses import mount_base as _base
 from app.charts import chart_legend, chart_plot, chart_svg, line_chart, sparkline, two_series_chart
 from app.formatting import format_count, format_date, format_datetime, format_period, format_value
 from ingest.db import ReadOnlyOpenError, read_db_readonly
 from presentation import MissingText
 from presentation.notebook import text as notebook_text
-from presentation.web import mount_prefix as _base
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -86,7 +86,7 @@ def _templates() -> Jinja2Templates:
 def _render(templates: Jinja2Templates, request: Request, name: str, context: dict,
             status: int = 200, script: bool = False,
             meta: seo.PageMeta | None = None) -> HTMLResponse:
-    base = _base(request) or navigation.root_path_base(request)
+    base = _base(request)
     path = navigation.request_path(request)
     nav_model = navigation.build_navigation(
         path, base, getattr(request.app.state, "notebook_label", "Caderno"))

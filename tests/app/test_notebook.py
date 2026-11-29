@@ -228,22 +228,22 @@ def test_selection_is_deduplicated_preserving_the_reader_order(notebook_client):
     assert card_remove_href(html) == f"/caderno?s={HICP}#selecao"
 
 
-def test_limits_and_malformed_values_are_the_generic_404(notebook_client):
+def test_limits_and_malformed_values_have_bounded_400_recovery(notebook_client):
     over = "&".join(f"s=ine.series_{i}.PT" for i in range(13))
     duplicates = "&".join(f"s={HICP}" for _ in range(13))
     malformed = ("s=", "s=bad%20id", "s=..%2Fetc", f"s={'x' * 256}")
     for query in (over, duplicates, *malformed):
         response = notebook_client.get(f"/caderno?{query}")
-        assert response.status_code == 404, query
+        assert response.status_code == 400, query
         assert response.headers["x-robots-tag"] == ROBOTS
-        assert "Página não encontrada" in response.text
-        assert "ine.series_" not in response.text
-        assert HICP not in response.text
+        assert "Rever configuração do Caderno" in response.text
+        assert "Serviço indisponível" not in response.text
+        assert "prumo-charts" not in response.text
 
     for query in ("q=" + "x" * 201, "q=ok%0Athen", f"s={HICP}&q=" + "x" * 201):
         response = notebook_client.get(f"/caderno?{query}")
-        assert response.status_code == 404, query
-        assert "Página não encontrada" in response.text
+        assert response.status_code == 400, query
+        assert "Rever configuração do Caderno" in response.text
 
 
 def test_unknown_and_ineligible_selections_are_omitted_with_one_count(notebook_client):
@@ -665,7 +665,7 @@ def test_head_only_serves_no_script_cookie_or_write(site_path):
     with _client(site_path) as client:
         responses = [client.get(url) for url in urls]
         head = client.head(f"/caderno?s={HICP}")
-        assert all(response.status_code in (200, 404) for response in responses)
+        assert all(response.status_code in (200, 400, 404) for response in responses)
         assert head.status_code == 200 and head.text == ""
         assert head.headers["x-robots-tag"] == ROBOTS
         for response in [*responses, head]:

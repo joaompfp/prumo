@@ -2,6 +2,7 @@
    copy is the reader-facing text object. Callers pass both explicitly; neither is a page-shaped
    mapping whose keys can collide with mapping attributes. #}
 {% from "_notebook_analysis.html" import analysis_evidence with context %}
+{% from "_original_value.html" import original_value %}
 {% macro chart_evidence(panel, copy) %}
 <details class="notebook-definitions">
   <summary>{{ copy.chart_definition_summary }}</summary>
@@ -18,6 +19,8 @@
         <dt>{{ copy.chart_meta_geography }}</dt><dd>{{ side.geography_text }}</dd>
         <dt>{{ copy.chart_meta_adjustment }}</dt><dd>{{ side.seasonal_text or copy.chart_meta_no_adjustment }}</dd>
         <dt>{{ copy.chart_meta_source }}</dt><dd>{{ side.source_title }}</dd>
+        <dt>{{ copy.chart_meta_attribution }}</dt><dd>{{ side.attribution }}</dd>
+        <dt>{{ copy.chart_meta_licence }}</dt><dd>{{ side.licence }}{% if side.licence_url and side.licence_url.startswith('https://') %} · <a href="{{ side.licence_url }}" rel="noopener noreferrer">{{ copy.chart_meta_terms }}</a>{% endif %}</dd>
         {% if side.base_year %}<dt>{{ copy.chart_meta_base }}</dt><dd>{{ side.base_year }}</dd>{% endif %}
       </dl>
     </div>
@@ -39,7 +42,7 @@
       {% for row in panel.table_rows %}
       <tr>
         <td>{{ row.period_text }}</td>
-        {% for cell in row.cells %}<td class="num{% if cell.missing %} cell-missing{% endif %}">{% if cell.missing %}<span class="note">{{ cell.display }}</span>{% else %}{{ cell.display }}{% if cell.status_text %} <span class="flag">{{ cell.status_text }}</span>{% endif %}{% if cell.period_text and cell.period_text != row.period_text %} <span class="cell-period">{{ cell.period_text }}</span>{% endif %}{% if cell.calculated %} <span class="badge badge-quiet">{{ copy.chart_calculated_badge }}</span>{% endif %}{% endif %}</td>{% endfor %}
+        {% for cell in row.cells %}<td class="num{% if cell.missing %} cell-missing{% endif %}">{% if cell.missing %}<span class="note">{{ cell.display }}</span>{% else %}{{ cell.display }}{{ original_value(cell.raw_value, cell.display, cell.exact_value) }}{% if cell.status_text %} <span class="flag">{{ cell.status_text }}</span>{% endif %}{% if cell.period_text and cell.period_text != row.period_text %} <span class="cell-period">{{ cell.period_text }}</span>{% endif %}{% if cell.calculated %} <span class="badge badge-quiet">{{ copy.chart_calculated_badge }}</span>{% endif %}{% endif %}</td>{% endfor %}
       </tr>
       {% endfor %}
     </tbody>
@@ -64,7 +67,7 @@
     <dt>{{ copy.chart_meta_sha }}</dt><dd>{% if side.provenance.sha256 %}<code title="{{ side.provenance.sha256 }}">{{ side.provenance.sha256[:12] }}…{{ side.provenance.sha256[-6:] }}</code>{% else %}-{% endif %}{% if side.provenance.bytes_text %} · {{ side.provenance.bytes_text }} bytes{% endif %}{% if side.provenance.http_status %} · HTTP {{ side.provenance.http_status }}{% endif %}</dd>
     <dt>{{ copy.chart_meta_source }}</dt><dd>{{ side.source_title }}</dd>
     <dt>{{ copy.chart_meta_attribution }}</dt><dd>{{ side.attribution }}</dd>
-    <dt>{{ copy.chart_meta_licence }}</dt><dd>{{ side.provenance.licence }}{% if side.provenance.licence_url and side.provenance.licence_url.startswith('https://') %} · <a href="{{ side.provenance.licence_url }}" rel="noopener noreferrer">{{ copy.chart_meta_terms }}</a>{% endif %}</dd>
+    <dt>{{ copy.chart_meta_licence }}</dt><dd>{% if side.provenance %}{{ side.provenance.licence }}{% if side.provenance.licence_url and side.provenance.licence_url.startswith('https://') %} · <a href="{{ side.provenance.licence_url }}" rel="noopener noreferrer">{{ copy.chart_meta_terms }}</a>{% endif %}{% else %}{{ side.licence }}{% if side.licence_url and side.licence_url.startswith('https://') %} · <a href="{{ side.licence_url }}" rel="noopener noreferrer">{{ copy.chart_meta_terms }}</a>{% endif %}{% endif %}</dd>
   </dl>
   {% else %}
   <p class="note">{{ copy.chart_provenance_missing }}</p>

@@ -23,9 +23,17 @@ from app.chart_model import (
     LineChartModel,
     calendar_position,
 )
-from app.formatting import decimal_or_none, format_count, format_date, format_period, format_value
+from app.formatting import (
+    decimal_or_none,
+    format_count,
+    format_date,
+    format_period,
+    format_value,
+    prepare_value,
+)
 from ingest.db import Db
 from presentation import (
+    attribution_text,
     base_unit_text,
     chart_ui,
     flag_text,
@@ -382,6 +390,8 @@ class ChartSide:
     method_text: str = ""
     calculated: bool = False
     axis_text: str = ""
+    licence: str = ""
+    licence_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -437,12 +447,34 @@ class ChartCell:
     period_text: str = ""
     missing: bool = False
     calculated: bool = False
+    raw_value: str = ""
+    exact_value: str = ""
+
+
+def chart_cell(value_text: str, status_text: str = "", *, period_text: str = "",
+               missing: bool = False, calculated: bool = False) -> ChartCell:
+    """One table cell prepared once, keeping the stored token and localized exact value."""
+    prepared = prepare_value(value_text)
+    return ChartCell(display=prepared.display, status_text=status_text,
+                     period_text=period_text, missing=missing, calculated=calculated,
+                     raw_value=prepared.token, exact_value=prepared.exact)
 
 
 @dataclass(frozen=True)
 class ChartTableRow:
     period_text: str
     cells: tuple[ChartCell, ...]
+
+
+@dataclass(frozen=True)
+class ChartEvidence:
+    """The shared evidence fragments for a chart that keeps its reviewed simple model."""
+
+    sides: tuple[ChartSide, ...]
+    table_rows: tuple[ChartTableRow, ...]
+    last_period_text: str = ""
+    period_label: str = ""
+    evidence: tuple["SideEvidence", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -677,13 +709,16 @@ def _find_day(db: Db, rows: tuple[dict, ...], day: str | None,
     return None
 
 
-def _side(db: Db, row: dict, card: reads.Card, label: str, style: str, period: str,
-          value: dict, lang: str, *, axis_text: str = "") -> ChartSide:
+def series_side(db: Db, row: dict, title: str, label: str, style: str, period: str,
+                value: dict, lang: str, *, axis_text: str = "") -> ChartSide:
     provenance = db.public_provenance_at(row["id"], period)
+    period_text = format_period(period, row["frequency"])
     return ChartSide(
-        series_id=row["id"], label=label, style=style, title=card.title,
+        series_id=row["id"], label=label, style=style, title=title,
         source_title=source_title(lang, row["source"]),
-        attribution=source_text(row["attribution"]),
+        attribution=attribution_text(lang, row["attribution"], title=title,
+                                     period_text=period_text,
+                                     native_code=row["native_code"]),
         unit_text=base_unit_text(lang, row["unit"]),
         frequency_text=frequency_text(lang, row["frequency"]),
         geography_text=geography_name(lang, row["geography"]),
@@ -695,8 +730,10 @@ def _side(db: Db, row: dict, card: reads.Card, label: str, style: str, period: s
                           if value["status_flag"] else ""),
         provenance=(reads.provenance_view(provenance, row["frequency"], lang)
                     if provenance else None),
-        period_text=format_period(period, row["frequency"]),
-        axis_text=axis_text)
+        period_text=period_text,
+        axis_text=axis_text,
+        licence=source_text(row["licence"]),
+        licence_url=row["licence_url"])
 
 
 def _alignment_text(copy: NotebookCopy, finite: list[dict], common: list[str],
@@ -857,6 +894,14 @@ def prepare(db: Db, addressed: tuple[str, ...], cards: dict[str, reads.Card],
     annual_request = settings.frequency == "anual"
     transform_request = settings.transform != "original"
 
+    if settings.coverage == "all" and "PT15M" in frequencies:
+        # The interval view is one shared UTC day of common 15-minute stamps. Treating every
+        # side's own interval history as a union would invent missing cells and change the
+        # reviewed day geometry, so the unsupported request is refused explicitly.
+        return _empty("unavailable",
+                      "Todos os períodos não está disponível para séries de intervalos de "
+                      "15 minutos.", settings, choices, copy)
+
     if "PT15M" in frequencies and (mixed or annual_request or transform_request):
         # Interval history has one valid view: the bounded shared UTC day. It never enters the
         # calendar union, an annualisation or a scale transformation.
@@ -955,18 +1000,17 @@ def prepare(db: Db, addressed: tuple[str, ...], cards: dict[str, reads.Card],
     axis_texts = (tuple(prepared.chart.axis_labels)
                   if len(labels) > 2 and not isinstance(prepared.chart, LineChartModel)
                   and prepared.chart.dual else ("",) * len(labels))
-    sides = tuple(_side(db, row, cards[series_id], label, style, last["period"], value, lang,
-                        axis_text=axis_text)
+    sides = tuple(series_side(db, row, cards[series_id].title, label, style,
+                              last["period"], value, lang, axis_text=axis_text)
                   for row, series_id, label, style, value, axis_text
                   in zip(rows_tuple, group, labels, styles, last["values"], axis_texts))
     table_rows = tuple(
         ChartTableRow(
             period_text=format_period(row["period"], frequency),
             cells=tuple(
-                ChartCell(
-                    display=format_value(value["value_text"]),
-                    status_text=(flag_text(lang, value["status_flag"])
-                                 if value["status_flag"] else ""))
+                chart_cell(
+                    value["value_text"],
+                    flag_text(lang, value["status_flag"]) if value["status_flag"] else "")
                 for value in row["values"]))
         for row in reversed(finite))
     return NotebookChart(
@@ -988,6 +1032,7 @@ __all__ = [
     "ChartSettings",
     "ChartSide",
     "ChartCell",
+    "ChartEvidence",
     "ChartTableRow",
     "EvidenceInput",
     "EvidenceOutput",
@@ -1000,7 +1045,9 @@ __all__ = [
     "axis_membership_problem",
     "axis_signature",
     "axes_shape_problem",
+    "chart_cell",
     "parse_settings",
     "prepare",
+    "series_side",
     "without_side",
 ]

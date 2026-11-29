@@ -45,7 +45,8 @@ def visible(html: str) -> str:
 
 
 def chart_block(html: str) -> str:
-    match = re.search(r'<details class="table-details">.*?</details>', html, re.S)
+    """The full evidence table, including nested original-value disclosures."""
+    match = re.search(r'<details class="table-details">.*?</table>', html, re.S)
     assert match is not None
     return match.group(0)
 
@@ -676,7 +677,7 @@ def test_daily_chart_keeps_real_calendar_distance_and_breaks_the_gap(tmp_path):
     assert len(paths) == 2 and all(path.count("M") == 2 for path in paths)
 
 
-def test_malformed_chart_parameters_are_404_before_any_database_read(tmp_path):
+def test_malformed_chart_parameters_are_400_before_any_database_read(tmp_path):
     absent = tmp_path / "absent.db"
     with client(absent) as site:
         for query in (
@@ -689,10 +690,10 @@ def test_malformed_chart_parameters_are_404_before_any_database_read(tmp_path):
             "s=a&janela=20a",
         ):
             response = site.get(f"/caderno?{query}")
-            assert response.status_code == 404, query
+            assert response.status_code == 400, query
             assert "Serviço indisponível" not in response.text
             assert response.headers["x-robots-tag"] == ROBOTS
-        # A valid address would reach the missing database, proving the 404s above happened
+        # A valid address would reach the missing database, proving the 400s above happened
         # before any read-only handle was opened.
         assert site.get("/caderno?s=a").status_code == 503
 

@@ -19,11 +19,18 @@ DISPLAY_SIGNIFICANT_FIGURES = 4
 
 
 def _localize_fixed(text: str) -> str:
-    """Apply PT separators to a fixed-point token without changing its digits."""
+    """Apply PT separators to a fixed-point token without changing its digits.
+
+    A leading-zero integer keeps its published spelling instead of being reparsed as an
+    `int`: `00123` stays `00123`, so exact evidence never loses a place-holding zero.
+    """
     sign = "-" if text.startswith("-") else ""
     body = text.lstrip("+-")
     integer, _, decimals = body.partition(".")
-    grouped = f"{int(integer):,}".replace(",", NBSP)
+    if len(integer) > 1 and integer.startswith("0"):
+        grouped = integer
+    else:
+        grouped = f"{int(integer):,}".replace(",", NBSP)
     return sign + grouped + ("," + decimals if decimals else "")
 
 
