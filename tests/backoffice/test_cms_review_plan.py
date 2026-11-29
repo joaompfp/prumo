@@ -57,16 +57,56 @@ def test_review_refuses_a_changed_publication(env):
     assert cms.get('page', 'review-plan') == protected
 
 
-def test_publish_refusal_reports_incomplete_instead_of_success(env, monkeypatch):
-    cms, plan, _ = make_plan(env.db_path)
-    original = cms.get('page', 'review-plan')['published']
+@pytest.mark.parametrize('stage', ['preview', 'publish'])
+def test_refusal_reports_the_saved_unpublished_draft(env, monkeypatch, stage):
+    cms, plan, desired = make_plan(env.db_path)
+    original = cms.get('page', 'review-plan')
+    assert original is not None
 
     def refuse(*args, **kwargs):
         raise CmsRefused('Recusa simulada na porta de publicação')
 
-    monkeypatch.setattr(cms, 'publish', refuse)
+    monkeypatch.setattr(cms, stage, refuse)
     receipt = apply(cms, plan, actor='fixture', reason='aplicar', publish=True)
+    current = cms.get('page', 'review-plan')
+    assert current is not None
     assert not receipt['completed']
     assert 'Recusa simulada' in receipt['error']
-    assert receipt['documents'] == []
-    assert cms.get('page', 'review-plan')['published'] == original
+    assert receipt['documents'] == [{
+        'kind': 'page', 'slug': 'review-plan', 'state': 'draft_saved',
+        'draft_revision': current['meta']['draft_revision_id'],
+        'version': current['meta']['version'],
+    }]
+    assert body_hash('page', current['draft']) == body_hash('page', desired)
+    assert current['published'] == original['published']
+    assert current['meta']['published_revision_id'] == original['meta']['published_revision_id']
+    # A partial write is deliberately not resumed over an unpublished draft.
+    # Its exact version is reported for an operator to reconcile through the editor.
+    with pytest.raises(CmsRefused, match='edição diferente'):
+        apply(cms, plan, actor='fixture', reason='repetir', publish=True)
+    assert cms.get('page', 'review-plan') == current
+
+
+def test_failed_readback_identifies_the_publication_that_needs_confirmation(env, monkeypatch):
+    cms, plan, _ = make_plan(env.db_path)
+    real_get = cms.get
+    reads = 0
+
+    def unavailable_after_publish(*args, **kwargs):
+        nonlocal reads
+        reads += 1
+        return None if reads == 2 else real_get(*args, **kwargs)
+
+    monkeypatch.setattr(cms, 'get', unavailable_after_publish)
+    receipt = apply(cms, plan, actor='fixture', reason='aplicar', publish=True)
+    current = real_get('page', 'review-plan')
+    assert current is not None
+    assert not receipt['completed']
+    result, = receipt['documents']
+    assert result == {
+        'kind': 'page', 'slug': 'review-plan', 'state': 'published_unconfirmed',
+        'draft_revision': current['meta']['draft_revision_id'],
+        'revision': current['meta']['published_revision_id'],
+        'version': current['meta']['version'],
+    }
+    assert current['published'] == current['draft']

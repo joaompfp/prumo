@@ -64,20 +64,25 @@ def apply(cms: Cms, plan: dict, *, actor: str, reason: str, publish: bool = Fals
         for entry in prepared:
             kind, slug = entry['kind'], entry['slug']
             result = {'kind': kind, 'slug': slug, 'state': entry['state']}
+            receipt['documents'].append(result)
             if publish and entry['state'] != 'preserved':
-                # save's version comparison also refuses an intervening operator edit.
+                # Record each completed write before attempting the next operation.
+                # A partial failure needs exact editor targets, never an empty receipt.
                 saved = cms.save(kind, slug, entry['version'], entry['body'],
                                  actor=actor, note=reason)
+                result.update(state='draft_saved', draft_revision=saved['draft_revision_id'],
+                              version=saved['version'])
                 if cms.preview(kind, slug) is None:
                     raise CmsRefused(f'{kind}/{slug}: pré-visualização indisponível.')
                 published = cms.publish(kind, slug, saved['version'], actor=actor, note=reason)
+                result.update(state='published_unconfirmed',
+                              revision=published['published_revision_id'],
+                              version=published['version'])
                 current = cms.get(kind, slug)
                 if current is None or current['published'] is None or body_hash(
                         kind, current['published']) != body_hash(kind, entry['body']):
                     raise CmsRefused(f'{kind}/{slug}: leitura da publicação não coincide.')
-                result.update(state='published', revision=published['published_revision_id'],
-                              version=published['version'])
-            receipt['documents'].append(result)
+                result['state'] = 'published'
         receipt['completed'] = True
     except Exception as exc:
         receipt['error'] = str(exc)

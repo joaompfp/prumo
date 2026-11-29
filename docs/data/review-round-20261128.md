@@ -55,7 +55,7 @@ python -m scripts.apply_cms_review \
   --reason 'Review the proposed revisions'
 ```
 
-A future live publication requires approval of the content package and a fresh successful preflight. Do not change the pinned hashes to force a conflict through. On a real partial failure, preserve the receipt and inspect the exact target instead of replaying a regenerated collection.
+A future live publication requires approval of the content package and a fresh successful preflight. Do not change the pinned hashes to force a conflict through. On a real partial failure, preserve the receipt and inspect the exact target instead of replaying a regenerated collection. Each attempted target stays in the receipt: `draft_saved` identifies a retained private revision; `published_unconfirmed` identifies a publication whose final readback failed. Both include exact versions/revision ids and leave `completed` false. A saved unpublished draft deliberately blocks automatic retries until the operator reconciles it through the editor; the helper never overwrites or discards it.
 
 ## Code and edge installation
 
