@@ -88,7 +88,7 @@ def test_ui_rounding_does_not_depend_on_or_modify_decimal_context():
 
 
 @pytest.mark.parametrize("exponent", range(-12, 16))
-@pytest.mark.parametrize("sign", ("", "-"))
+@pytest.mark.parametrize("sign", ("", "-"), ids=("positive", "negative"))
 def test_precision_is_relative_across_orders_of_magnitude(exponent, sign):
     value = Decimal(f"{sign}1.23456789e{exponent}")
     text = format_value(str(value))
