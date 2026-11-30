@@ -1,5 +1,7 @@
 # Prumo public edge. Installed separately from the protected Admin router.
 # App responses decide robots per resource; private services retain their own chain.
+# X-Robots-Tag is deliberately absent from the edge headers: the app sets it per
+# route (index/noindex) and a customResponseHeaders value would replace it.
 http:
   routers:
     prumo-cae:
@@ -9,14 +11,6 @@ http:
       service: prumo-f0nix-svc
       tls:
         certResolver: dns-cloudflare
-    prumo-dados-root:
-      rule: "Host(`joao.date`) && Path(`/dados`)"
-      entryPoints: [websecure]
-      middlewares: [prumo-root-canonical]
-      service: prumo-f0nix-svc
-      tls:
-        certResolver: dns-cloudflare
-      priority: 51
     prumo-dados:
       rule: "Host(`joao.date`) && (Path(`/dados`) || PathPrefix(`/dados/`))"
       entryPoints: [websecure]
@@ -26,13 +20,21 @@ http:
         certResolver: dns-cloudflare
       priority: 50
     prumo-static:
-      rule: "Host(`joao.date`) && PathPrefix(`/static/`)"
+      rule: "Host(`joao.date`) && (Path(`/static`) || PathPrefix(`/static/`))"
       entryPoints: [websecure]
       middlewares: [prumo-prefix-sanitize, prumo-public]
       service: prumo-f0nix-svc
       tls:
         certResolver: dns-cloudflare
       priority: 55
+    prumo-dados-root:
+      rule: "Host(`joao.date`) && Path(`/dados`)"
+      entryPoints: [websecure]
+      middlewares: [prumo-public, prumo-root-canonical]
+      service: prumo-f0nix-svc
+      tls:
+        certResolver: dns-cloudflare
+      priority: 51
   middlewares:
     prumo-prefix-sanitize:
       headers:
@@ -54,10 +56,14 @@ http:
           - middlewares-compress
     prumo-public-headers:
       headers:
-        contentTypeNosniff: true
+        stsSeconds: 63072000
+        stsIncludeSubdomains: true
+        stsPreload: true
         frameDeny: true
+        contentTypeNosniff: true
+        browserXssFilter: true
         referrerPolicy: no-referrer
-        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), vr=()"
         customResponseHeaders:
           server: ""
   services:
