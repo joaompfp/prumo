@@ -129,19 +129,21 @@ def test_comparison_charts_are_canonical_under_comparar_on_both_addresses(site_p
 
 
 def test_indexable_and_noindex_surfaces_disagree_never(client):
-    for path in ("/", "/fontes", "/metodologia", f"/series/{HICP}", "/pesquisa"):
+    for path in ("/", "/fontes", "/metodologia", f"/series/{HICP}", "/pesquisa", "/comparar"):
         response = client.get(path)
         assert response.status_code == 200, path
         assert _meta(response.text, "robots") == "index, follow", path
         assert response.headers["x-robots-tag"] == "index, follow", path
 
     noindex = ("/caderno?s=" + HICP, "/pesquisa?q=inflação", f"/pesquisa?s={HICP}",
-               "/nao-existe")
+               "/comparar?q=inflação", "/comparar?tema=economy", "/comparar?q=", "/nao-existe")
     for path in noindex:
         response = client.get(path)
+        assert response.status_code == (404 if path == "/nao-existe" else 200), path
         assert _meta(response.text, "robots") == "noindex, follow", path
         assert response.headers["x-robots-tag"] == "noindex, follow", path
         assert '<link rel="canonical"' not in response.text, path
+        assert "link" not in response.headers, path
 
     unavailable = TestClient(create_app("/does-not-exist"))
     response = unavailable.get("/fontes")
