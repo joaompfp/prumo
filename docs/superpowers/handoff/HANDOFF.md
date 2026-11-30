@@ -1,5 +1,13 @@
 # HANDOFF - Prumo base data pipeline (read this first)
 
+## Homepage, editorial corrections and public discovery installed (2026-11-30)
+
+At 08:55 UTC the approved manifest `docs/editorial/review-round-20261128.json` published the compact homepage (revision 53, previously 6) and the eight comparison corrections (45-52). The readback matched the entire audited target set, all other document heads, prior history and all 20 protected non-CMS tables. Do not replay the manifest. The publication and the subsequent proxy change passed 154 Chromium checks on both public mounts.
+
+Web runtime `bdfa2c6` started at 09:25:43 UTC, with image `a2da8430`. The PR CI `46388099008` tested the identical merge tree; main CI `46390388934` tested the exact installed commit. Each passed 3,603 tests, with 43 skipped and seven network tests deselected. The live imports and 231 runtime files match. The 15-minute observation passed with 30 matching samples and zero web restarts. Admin, worker, schema and editorial history were preserved during web installation.
+
+`https://joao.date/dados/` remains canonical and `https://cae.joao.date/` stays usable. Both serve `llms.txt`, `robots.txt` and the canonical sitemap. The Prumo-only proxy rule `30e3b22` allows indexing only where the application does, retains the Authelia challenge, and did not restart Traefik or change unrelated routers. Public TLS verification passed. [Installation and recovery](reports/public-discovery/installed.md). Excel PT, human screen-reader acceptance, sources/rights, worker incident and R6 remain separate.
+
 ## Review-round code installed (2026-11-29)
 
 R0-R5 application code is installed on f0nix from `08172c8` at 22:30:54 UTC. Main holder: `/home/joao/docker/stacks/web/images/prumo`. The [installation record](reports/feedback-implementation/installed.md) links CI, scope, verification and recovery; the [local acceptance record](reports/feedback-implementation/closeout.md) retains the isolated-copy and independent review evidence. The approved branch was fast-forwarded to main through PR 4 after the two hosted checks passed on a byte-identical tree. No migration, live CMS publication, worker recreation or edge/authentication operation ran.
