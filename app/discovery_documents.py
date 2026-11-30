@@ -7,8 +7,9 @@ so they never depend on the request host, the mount prefix, the database or the 
 from app import seo
 
 SUMMARY = (
-    "Estatísticas oficiais de Portugal, da Europa e do mundo, com cada valor ligado à "
-    "publicação original, à data de recolha e ao método usado."
+    "Estatísticas oficiais de Portugal, da Europa e do mundo: os valores oficiais ficam "
+    "ligados à publicação original e à data de recolha; as séries calculadas ficam ligadas "
+    "às séries de entrada e ao cálculo."
 )
 
 LLMS_BODY = f"""# Prumo
@@ -37,16 +38,19 @@ limites do que o Prumo publica.
 
 ## Como ler os valores
 
-- Arredondamento: o valor apresentado nas páginas e nos gráficos segue as casas decimais \
-editoriais de cada série e pode diferir do valor exato.
-- Valor exato e CSV: o ficheiro CSV de cada série publicada contém o valor exato e a série \
-completa, e é obtido a partir da respetiva página.
-- Amostragem: cada série identifica a frequência e o período observados; o Prumo não \
-interpola nem estima observações em falta.
-- Séries calculadas: as séries em /calculadas resultam de cálculo do Prumo sobre séries \
-oficiais identificadas na própria página, não de uma publicação original.
-- Interpretação editorial: as páginas em /paginas são interpretação do Prumo e estão \
-separadas dos valores oficiais que citam.
+- Apresentação: nas páginas e nos gráficos, os valores usam até quatro algarismos \
+significativos. É uma apresentação e pode diferir do número guardado.
+- Valor original e CSV: «Valor original» mostra o número exato; os CSV mantêm a precisão \
+completa e, quando aplicável, o token original publicado.
+- Amostragem: a verificação independente compara uma amostra aleatória do conjunto de \
+dados com o mesmo editor por outra via. Não confirma cada valor nem cada série. Uma recolha \
+posterior com os mesmos valores ou bytes confirma a atualidade, mas não é uma nova \
+observação nem uma nova verificação por amostra.
+- Séries calculadas: são calculadas pelo Prumo a partir de séries oficiais identificadas na \
+página. A fonte original e as entradas do cálculo são apresentadas em separado; a série \
+calculada não tem publicação original própria.
+- Interpretação editorial: as leituras editoriais distinguem a interpretação do Prumo dos \
+valores oficiais que citam.
 
 ## Indexação
 

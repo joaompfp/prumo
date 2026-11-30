@@ -372,7 +372,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except ReadOnlyOpenError as exc:
             return unavailable(request, exc)
         return _render(templates, request, "compare_index.html", {"page": data},
-                       meta=seo.comparisons_meta())
+                       meta=seo.comparisons_meta(indexable=not request.query_params))
 
     @app.api_route("/comparar/paises/{slug}", methods=PAGE_METHODS,
                    response_class=HTMLResponse)

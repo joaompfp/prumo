@@ -138,11 +138,12 @@ def methodology_meta() -> PageMeta:
         canonical_url("/metodologia"), INDEX)
 
 
-def comparisons_meta() -> PageMeta:
+def comparisons_meta(*, indexable: bool = True) -> PageMeta:
     return PageMeta("Comparações - Prumo",
                     "Indicadores relacionados, com escalas, períodos e proveniência "
                     "identificados.",
-                    canonical_url("/comparar"), INDEX)
+                    canonical_url("/comparar") if indexable else None,
+                    INDEX if indexable else NOINDEX)
 
 
 def pages_meta() -> PageMeta:
