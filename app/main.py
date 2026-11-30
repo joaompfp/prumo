@@ -20,6 +20,7 @@ from app import (
     cms_comparisons,
     cms_reads,
     cms_routes,
+    discovery_documents,
     discovery_selection,
     exports,
     interactive,
@@ -62,6 +63,8 @@ SCRIPT_CSP = (SECURITY_HEADERS["Content-Security-Policy"]
               + "; script-src 'self'; script-src-attr 'none'")
 # The chart-only name is the installed contract used by the chart routes and their tests.
 CHART_CSP = SCRIPT_CSP
+# Indexable HTML points readers and agents at the one plain-text description of the site.
+DESCRIBED_BY = f'<{seo.canonical_url("/llms.txt")}>; rel="describedby"; type="text/plain"'
 
 
 log = logging.getLogger("prumo.app")
@@ -101,6 +104,8 @@ def _render(templates: Jinja2Templates, request: Request, name: str, context: di
                                                           **context},
                                           status_code=status)
     response.headers["X-Robots-Tag"] = meta.robots
+    if meta.robots == seo.INDEX:
+        response.headers["Link"] = DESCRIBED_BY
     if script:
         # One effective policy: the middleware setdefault leaves this explicit header alone.
         response.headers["Content-Security-Policy"] = CHART_CSP
@@ -173,6 +178,20 @@ def create_app(db_path: str | None = None) -> FastAPI:
             return PlainTextResponse(status_code=503,
                                      headers={"X-Robots-Tag": "noindex, follow"})
         return Response(body, media_type="application/xml")
+
+    @app.api_route("/llms.txt", methods=PAGE_METHODS)
+    def llms_txt():
+        """A static description for language models; no database, asset or auth read."""
+        return Response(discovery_documents.llms_text(),
+                        media_type="text/plain; charset=utf-8",
+                        headers={"X-Robots-Tag": "noindex, follow"})
+
+    @app.api_route("/robots.txt", methods=PAGE_METHODS)
+    def robots_txt():
+        """Crawling is allowed; the canonical sitemap is advertised from the fixed origin."""
+        return Response(discovery_documents.robots_text(),
+                        media_type="text/plain; charset=utf-8",
+                        headers={"X-Robots-Tag": "noindex, follow"})
 
     # CSV routes first: `/series/{id}` would otherwise swallow the `.csv` suffix.
     @app.api_route("/series/{series_id}.csv", methods=PAGE_METHODS)
